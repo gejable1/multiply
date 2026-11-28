@@ -1892,6 +1892,10 @@ body:has(#devoReader.show) .toast{bottom:auto;top:max(14px, env(safe-area-inset-
            an upcoming assignment within 7 days. Bilingual EN/TL.
            Hidden entirely when not relevant — no empty container. -->
       <div id="preachingReminderBanner" style="padding:0 1rem"></div>
+      <!-- ⛪ Service reminder banner (Spec 005): scheduled church services in
+           the next 7 days for their officiant (and, for the Pastor, the ones
+           with no officiant). Read-only; empty when there is nothing to show. -->
+      <div id="serviceReminderBanner" style="padding:0 1rem"></div>
 
       <!-- Today's Anchor -->
       <div class="anchor-card" id="anchorCard">
@@ -4074,6 +4078,8 @@ function renderHome(){
       }
     });
   }
+  // ─── Service reminder banner (Spec 005) — right after the preaching banner ───
+  try{ renderServiceReminderMMT(); }catch(e){ console.warn('service reminder:', e); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -10108,6 +10114,203 @@ function _svcFmtTime(t){
   if(!m) return String(t);
   let h = parseInt(m[1], 10); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
   return h + ':' + m[2] + ' ' + ap;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SERVICE REMINDER BANNER (Spec 005)
+// Who: the assigned officiant (status 'scheduled', officiant_id = me) and, for
+// the Pastor (L5, live members row), scheduled services with NO officiant.
+// RLS (123) already limits SELECT; the client filter below is still applied so
+// an LC leader never gets reminders for their members' requests.
+// Window: today .. today+7 by LOCAL (Manila) Y-M-D, never toISOString().
+// Read-only. Fail-soft: any error -> console.warn + empty, hidden container.
+// ═══════════════════════════════════════════════════════════════
+let _svcRemRows = [];
+let _svcRemPending = 0;
+let _svcRemNames = {};
+function _svcRemYmd(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function _svcRemIsPastor(){
+  return ((memberRow && memberRow.pipeline_level) || 0) >= MultiplyShared.PASTOR_LEVEL;
+}
+function _svcRemStage(iso, todayStr){
+  if(iso === todayStr) return 'today';
+  if(iso === _svcAddDays(todayStr, 1)) return 'tomorrow';
+  return 'soon';
+}
+function _svcRemCollapseKey(id, stage){ return 'multiply_svc_rem_collapsed_' + (MEMBER && MEMBER.memberId) + '_' + id + '|' + stage; }
+function _svcRemIsCollapsed(id, stage){
+  try{
+    const v = localStorage.getItem(_svcRemCollapseKey(id, stage));
+    if(v === '1') return true;
+    if(v === '0') return false;
+  }catch(_e){}
+  return stage === 'soon';          // today / tomorrow open by default; 2–7 days start as a chip
+}
+function _svcRemToggle(id, stage){
+  const now = _svcRemIsCollapsed(id, stage);
+  try{ localStorage.setItem(_svcRemCollapseKey(id, stage), now ? '0' : '1'); }catch(_e){}
+  _svcRemPaint();
+}
+function _svcRemTimeMin(t){
+  const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+  return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : 99999;
+}
+function _svcRemOpenDashboard(){
+  // The Dashboard has no deep link to Service Requests; open it at the top level
+  // (out of the shell's iframe when embedded) so it runs as its own page.
+  try{ window.top.location.href = 'multiply_dashboard.html'; }
+  catch(_e){ location.href = 'multiply_dashboard.html'; }
+}
+
+async function renderServiceReminderMMT(){
+  const box = document.getElementById('serviceReminderBanner');
+  if(!box) return;
+  try{
+    if(!MEMBER || !MEMBER.memberId || !db) throw new Error('no session');
+    const me = MEMBER.memberId;
+    const isPastor = _svcRemIsPastor();
+    const todayStr = _svcRemYmd(new Date());
+    const endStr = _svcAddDays(todayStr, 7);
+    const { data, error } = await db.from('service_requests')
+      .select('id,service_type,details,status,scheduled_date,scheduled_time,location,contact_number,notes,pastor_note,requester_id,requester_name,officiant_id')
+      .eq('status', 'scheduled')
+      .gte('scheduled_date', todayStr)
+      .lte('scheduled_date', endStr)
+      .order('scheduled_date', { ascending:true })
+      .order('scheduled_time', { ascending:true });
+    if(error) throw error;
+    const rows = (data || []).filter(function(r){
+      if(r.status !== 'scheduled') return false;
+      if(!r.scheduled_date || r.scheduled_date < todayStr || r.scheduled_date > endStr) return false;
+      return r.officiant_id === me || (isPastor && !r.officiant_id);
+    }).sort(function(a, b){
+      return a.scheduled_date < b.scheduled_date ? -1 : a.scheduled_date > b.scheduled_date ? 1
+        : _svcRemTimeMin(a.scheduled_time) - _svcRemTimeMin(b.scheduled_time);
+    });
+    // Requester name: id -> live member record; the stored mirror is only a fallback (Inv #166).
+    const names = {};
+    const ids = Array.from(new Set(rows.map(function(r){ return r.requester_id; }).filter(Boolean)));
+    if(ids.length){
+      try{
+        const { data: mem, error: mErr } = await db.from('members').select('id,name').in('id', ids);
+        if(mErr) throw mErr;
+        (mem || []).forEach(function(m){ names[m.id] = m.name; });
+      }catch(e2){ console.warn('service reminder names:', e2 && e2.message); }
+    }
+    let pending = 0;
+    if(isPastor){
+      try{
+        const { count, error: cErr } = await db.from('service_requests')
+          .select('id', { count:'exact', head:true }).eq('status', 'requested');
+        if(cErr) throw cErr;
+        pending = count || 0;
+      }catch(e3){ console.warn('service reminder count:', e3 && e3.message); pending = 0; }
+    }
+    _svcRemRows = rows; _svcRemNames = names; _svcRemPending = pending;
+    _svcRemPaint();
+  }catch(e){
+    console.warn('Service reminder banner skipped:', e && e.message ? e.message : e);
+    _svcRemRows = []; _svcRemPending = 0;
+    box.innerHTML = ''; box.style.display = 'none';
+  }
+}
+
+function _svcRemPaint(){
+  const box = document.getElementById('serviceReminderBanner');
+  if(!box) return;
+  const esc = MultiplyShared.escapeHTML;
+  const bi = function(en, tl){ return '<span class="en-text">' + en + '</span><span class="tl-text">' + tl + '</span>'; };
+  const todayStr = _svcRemYmd(new Date());
+  const COLORS = {
+    today:    { bg:'linear-gradient(135deg,#fca5a5,#f87171)', border:'#7f1d1d' },
+    tomorrow: { bg:'linear-gradient(135deg,#fdba74,#fb923c)', border:'#a14a0a' },
+    soon:     { bg:'linear-gradient(135deg,#f5d78e,#e8b84b)', border:'#8a6116' }
+  };
+  const fmtDay = function(iso, loc, opts){ return new Date(iso + 'T00:00:00').toLocaleDateString(loc, opts); };
+  const parts = [];
+  _svcRemRows.forEach(function(r){
+    const stage = _svcRemStage(r.scheduled_date, todayStr);
+    const collapsed = _svcRemIsCollapsed(r.id, stage);
+    const c = COLORS[stage];
+    const meta = _svcMeta(r.service_type);
+    const typeEn = meta ? esc(meta.en) : esc(r.service_type || 'Service');
+    const typeTl = meta ? esc(meta.tl) : esc(r.service_type || 'Serbisyo');
+    const icon = meta ? meta.icon : '⛪';
+    const timeTxt = r.scheduled_time ? esc(_svcFmtTime(r.scheduled_time)) : '';
+    const timeBi = timeTxt ? timeTxt : bi('time to be confirmed', 'oras: kukumpirmahin');
+    const dayShortEn = esc(fmtDay(r.scheduled_date, 'en-PH', { weekday:'short', month:'short', day:'numeric' }));
+    const dayShortTl = esc(fmtDay(r.scheduled_date, 'fil-PH', { weekday:'short', month:'short', day:'numeric' }));
+    let titleHTML;
+    if(stage === 'today')         titleHTML = bi('⛪ Today: ' + typeEn, '⛪ Ngayon: ' + typeTl) + ' · ' + timeBi;
+    else if(stage === 'tomorrow') titleHTML = bi('⛪ Tomorrow: ' + typeEn, '⛪ Bukas: ' + typeTl) + ' · ' + timeBi;
+    else                          titleHTML = '⛪ ' + bi(dayShortEn, dayShortTl) + ' · ' + bi(typeEn, typeTl) + ' · ' + timeBi;
+
+    let body = '';
+    if(!collapsed){
+      const row = function(emoji, labelHTML, valueHTML){
+        return '<div style="display:flex;gap:6px;font-size:12.5px;color:#1a1612;margin-top:4px;line-height:1.45">'
+          + '<span style="flex-shrink:0">' + emoji + '</span>'
+          + '<div style="min-width:0;overflow-wrap:anywhere"><span style="font-weight:700">' + labelHTML + ':</span> ' + valueHTML + '</div></div>';
+      };
+      const dayLongEn = esc(fmtDay(r.scheduled_date, 'en-PH', { weekday:'long', month:'long', day:'numeric', year:'numeric' }));
+      const dayLongTl = esc(fmtDay(r.scheduled_date, 'fil-PH', { weekday:'long', month:'long', day:'numeric', year:'numeric' }));
+      body += row('\u{1F4C5}', bi('When', 'Kailan'), bi(dayLongEn, dayLongTl) + ' · ' + timeBi);
+      body += row('\u{1F4CD}', bi('Where', 'Saan'), r.location ? esc(r.location) : bi('not given', 'hindi nakalagay'));
+      const who = _svcRemNames[r.requester_id] || r.requester_name || '';
+      if(who) body += row('\u{1F464}', bi('Requested by', 'Humiling'), esc(who));
+      if(r.contact_number){
+        const tel = String(r.contact_number).replace(/[^\d+]/g, '');
+        body += row('\u{1F4DE}', bi('Contact', 'Contact'),
+          '<a href="tel:' + esc(tel) + '" style="display:inline-flex;align-items:center;min-height:40px;padding:0 10px;margin:2px 0;border-radius:8px;background:rgba(255,255,255,.7);color:#1a1612;font-weight:700;text-decoration:none">' + esc(r.contact_number) + '</a>');
+      }
+      // Every filled details field, labelled from SVC_TYPES (unknown keys/types: shown as is)
+      const d = (r.details && typeof r.details === 'object') ? r.details : {};
+      const known = {};
+      ((meta && meta.fields) || []).forEach(function(f){
+        known[f[0]] = 1;
+        const v = d[f[0]];
+        if(v == null || String(v).trim() === '') return;
+        let val = esc(String(v));
+        if(f[3] === 'date'){ val = esc(_svcFmtDate(String(v))); }
+        if(f[3] === 'select' && Array.isArray(f[5])){
+          const o = f[5].find(function(x){ return x[0] === v; });
+          if(o) val = bi(esc(o[1]), esc(o[2]));
+        }
+        if(f[3] === 'textarea') val = '<span style="white-space:pre-wrap">' + val + '</span>';
+        body += row('•', bi(esc(f[1]), esc(f[2])), val);
+      });
+      Object.keys(d).forEach(function(k){
+        if(known[k]) return;
+        const v = d[k];
+        if(v == null || typeof v === 'object' || String(v).trim() === '') return;
+        body += row('•', esc(k.replace(/_/g, ' ')), esc(String(v)));
+      });
+      if(r.notes) body += row('\u{1F4DD}', bi('Notes', 'Tala'), '<span style="white-space:pre-wrap">' + esc(r.notes) + '</span>');
+      if(r.pastor_note) body += row('\u{1F512}', bi('Your note', 'Iyong tala'), '<span style="white-space:pre-wrap">' + esc(r.pastor_note) + '</span>');
+    }
+
+    parts.push(
+      '<div class="svc-rem-card" data-stage="' + stage + '" style="background:' + c.bg + ';border:1.5px solid ' + c.border + ';border-radius:10px;padding:' + (collapsed ? '2px 12px' : '8px 14px 11px') + ';margin-bottom:.75rem;display:flex;align-items:' + (collapsed ? 'center' : 'flex-start') + ';gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.12)">'
+      + '<div style="width:' + (collapsed ? '24px;height:24px;font-size:13px' : '36px;height:36px;font-size:18px') + ';margin-top:' + (collapsed ? '0' : '2px') + ';border-radius:50%;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1">' + icon + '</div>'
+      + '<div style="flex:1;min-width:0;line-height:1.4">'
+      +   '<div role="button" tabindex="0" aria-expanded="' + (!collapsed) + '" onclick="_svcRemToggle(\'' + esc(String(r.id)) + '\',\'' + stage + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click();}" style="display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;min-height:40px">'
+      +     '<div style="font-weight:700;font-size:13.5px;color:#1a1612;flex:1;min-width:0;' + (collapsed ? 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' : '') + '">' + titleHTML + '</div>'
+      +     '<span style="font-size:11px;color:rgba(0,0,0,.6);flex-shrink:0">' + (collapsed ? '▸' : '▾') + '</span>'
+      +   '</div>'
+      +   body
+      + '</div></div>'
+    );
+  });
+  if(_svcRemPending > 0 && _svcRemIsPastor()){
+    const n = _svcRemPending;
+    parts.push('<button type="button" onclick="_svcRemOpenDashboard()" style="display:flex;align-items:center;width:100%;min-height:40px;margin-bottom:.75rem;padding:6px 12px;border:1.5px dashed #8a6116;border-radius:10px;background:#fdf6e3;color:#5a3d08;font-family:inherit;font-weight:600;font-size:12.5px;line-height:1.35;text-align:left;cursor:pointer">'
+      + bi('\u{1F4E5} ' + n + ' new service request' + (n === 1 ? '' : 's') + ' waiting to be scheduled →',
+           '\u{1F4E5} ' + n + ' bagong service request ang naghihintay →') + '</button>');
+  }
+  box.innerHTML = parts.join('');
+  box.style.display = parts.length ? '' : 'none';
 }
 
 async function loadMySvcRequests(){
