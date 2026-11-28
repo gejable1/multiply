@@ -40,6 +40,13 @@ HTML/JS on GitHub Pages + Supabase.** No framework, no build step — vanilla JS
 12. **DENORMALIZED TEXT MIRRORS are DECORATIVE — resolve `id` → current record, never stored text (#166).** Applies to the whole lc_group family (`lc_group`/`member_lc_group`/`event_lc_group`) AND every stored name mirror (`discipler_name`/`member_name`/`facilitator_name`/legacy `discipler`/…) — they go stale on renames/transfers/drift. Canonical grouping, matching, filtering, counting, categorizing, and (where practical) display is ALWAYS via the **id → live record** (`discipler_id`/`facilitator_id`/`member_id`). Never group/match/report by a stored text label. Display a group's name resolved via `discipler_id` → LCL (`leader.lc_group` else `"{FirstName}'s LCG"`). Transfer state = `pending_facilitator_id` vs `facilitator_id`, never `pending_lc_group`. Announcement LCG audiences use `lcl:<leaderId>` keys. Attendance reports use the **three-state heartbeat** (Logged / Self-Attested·Awaiting / Awaiting) attributed by member `discipler_id`, test+guest excluded (#167). **lc_group decommission is COMPLETE** (frontend Tiers 1–4 + `migrations/004`+`005` run; phantom `006` removed).
 13. **Devotional reflection nag is existence-gated (#168)** — fire only when a `devotionals` row exists for today AND the member hasn't reflected today; never on a devo-less day.
 
+## Manuals are part of every feature (Pastor's rule, Nov 29 2026)
+- Every PR that adds or changes something users see or do updates the manual in the SAME PR:
+  `md_manual.html` (Pastor's Manual, opened from MD) for pastor/admin features, `mlt_manual.html`
+  (LC Leader Manual, opened from MLT) for anything LC leaders use. Both when both use it.
+- Plain words, numbered steps with the exact button names, phone-first; new chapter → add it to the side TOC.
+- Every spec has a "Manual" section saying which manual and what to add; the PR report lists the manual text.
+
 ## Workflow
 - Propose design/metadata → **Pastor confirms** → build → verify (`node --check` + harness + browser) → `git commit` + `push`.
 - BTLI lesson builds: lock metadata first (memory verse, character anchor, competence anchor, GRACE stage, 5-movement flow), then build all 8 deliverables (participant/facilitator/intern HTML, slides HTML, PPTX, quiz SQL, library SQL, smoke test). Use deployed L(N-1) as the template to avoid drift.
