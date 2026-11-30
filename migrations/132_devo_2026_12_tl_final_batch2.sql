@@ -1,11 +1,14 @@
 -- migrations/132_devo_2026_12_tl_final_batch2.sql
--- S116 - December 2026 Tagalog, second reviewer's FINAL text for 11 days, published.
---   Dec 9-12, 14-15, 23-25, 28, 31.
+-- S116 - December 2026 Tagalog, second reviewer's FINAL text for the last 15 days, published.
+--   Dec 8-12, 14-15, 23-26, 28-31.
 --   Source: second reviewer's RCC_Devotional_Guide_2026-12_Daniel_TAGALOG_DRAFT.docx (Nov 30, evening).
 --   Only Tagalog parts (title, story, explanation, response, prayer, weekly summary); Bible text untouched.
---   Spacing around commas tidied (e.g. "naman ," -> "naman,"). Nothing else changed.
---   HELD as draft for the Pastor's call (wording questions): Dec 8, 26, 29, 30.
---   Days the Pastor already marked 'reviewed' are left as they are.
+--   Spacing around commas/periods tidied. Four wording fixes chosen by the Pastor (Nov 30):
+--     Dec 8  "Hinaplos ni Nathaniel ang magagaspang na batong pinakinis na ng alon."
+--     Dec 26 "...mas mababa pa sa kanya, sinasadyang malugi para lang mapaalis siya."
+--     Dec 29 "lying-in clinic" (not "Pedia clinic")
+--     Dec 30 "Hangga't natatandaan ni Benedicto, ..."
+--   With 131, all 27 December days are reviewed. Days already 'reviewed' in the app are left alone.
 -- NEEDS 129 + 130. RUN FLAT (no BEGIN/COMMIT). Idempotent.
 
 UPDATE public.devotionals d
@@ -14,6 +17,49 @@ UPDATE public.devotionals d
        weekly_summary_tl = COALESCE(v.weekly_summary_tl, d.weekly_summary_tl),
        tl_status = 'reviewed', updated_at = now()
   FROM (VALUES
+  (DATE '2026-12-08', $q$Mga Kastilyong Buhangin at ang Bato$q$, $q$Buong hapon na binuo ni Nathaniel ang pinakamalaking kastilyong buhangin na nagawa niya kailanman. May apat itong tore, isang pader, isang kanal sa paligid, at isang tulay na gawa sa patag na piraso ng kahoy na inanod ng dagat. Nilagyan niya ito ng mga kabibe at ng isang maliit na bandilang gawa sa balot ng kendi bilang dekorasyon.
+
+"Lolo Fidel! Tingnan n'yo po!" sigaw niya.
+
+Katatapos lang itabi ng kanyang lolo ang maliit na bangkang pangisda papunta sa buhanginan. Pinunasan niya ang kanyang mga kamay at dahan-dahang lumapit. "Ang ganda," sabi niya. "Palasyong bagay sa isang hari 'yan."
+
+Abot-tainga ang ngiti ni Nathaniel. "Nandito na po 'yan habambuhay."
+
+Ngumiti si Lolo Fidel pero walang sinabi.
+
+Makalipas ang isang oras, tumaas ang tubig. Pinuno ng unang alon ang kanal. Tinangay ng ikalawa ang tulay. Pagsapit ng paglubog ng araw, nakatayo na si Nathaniel sa tubig na hanggang bukung-bukong, nakatitig sa isang makinis at patag na dalampasigan. Halos maiyak na siya.
+
+Ipinatong ng kanyang lolo ang kamay sa balikat niya at itinuro ang dulo ng baybayin, sa lumang pader na bato sa gilid ng nayon. "Alam mo ba kung sino ang gumawa niyan?"
+
+Umiling si Nathaniel.
+
+"Wala nang nakaaalala. Nandiyan na 'yan noong bata pa ang sarili kong lolo. Tinamaan na 'yan ng mga bagyo. Tinamaan na ng malalaking alon. Taon-taon, nagtatayo ang mga tao ng mga bahay, tindahan, at pati resort malapit diyan. Marami sa mga iyon ay wala na ngayon." Pinisil niya ang balikat ni Nathaniel. "Pero nandiyan pa rin ang pader."
+
+Sabay silang naglakad papunta roon. Hinaplos ni Nathaniel ang magagaspang na batong pinakinis na ng alon.
+
+"Lolo, bakit po hindi ito nasisira?"
+
+"Dahil hindi ito nakapatong sa buhangin," sabi ng kanyang lolo. "Nakapatong ito sa batong nasa ilalim."
+
+Kinabukasan, gumawa ulit si Nathaniel ng kastilyong buhangin. Pero sa pagkakataong ito, ginawa niya ito mismo sa tabi ng lumang pader na bato, at natuwa siya nang dumating ang mga alon.$q$, $q$Ipinaliwanag na ngayon ni Daniel ang panaginip. Ang gintong ulo ay si Nebuchadnezzar mismo, ang hari "na binigyan ng Diyos ng langit ng kapangyarihang maghari" (t. 37). Kahit ang pinakadakilang hari sa lupa ay naghahari lang dahil pinahihintulutan ito ng Diyos.
+
+Pagkatapos ng Babilonia, darating ang ibang mga kaharian: pilak, tanso, at bakal. Nauunawaan ng maraming guro ng Bibliya na ang mga ito ay ang Medo-Persia, Gresya, at Roma. Bawat isa ay magiging makapangyarihan sa kanyang panahon. Dudurugin ng kahariang bakal ang lahat, pero ang mga paa nito ay mahinang halo ng bakal at putik, matibay at marupok nang sabay.
+
+Pagkatapos ay ang puso ng panaginip: "Sa mga araw ng mga haring iyon, magtatatag ang Diyos ng langit ng isang kahariang hindi kailanman mawawasak... at ito'y mananatili magpakailanman" (t. 44). Ito ang batong tinapyas nang hindi gawa ng kamay ng tao. Ito ang sariling kaharian ng Diyos, at hindi ito itinayo ng mga hukbo o ng pulitika. Nagsisimula itong maliit, tulad ng isang bato, pero lumalaki ito hanggang mapuno ang buong lupa.
+
+Bilang mga Cristiano, nakikita natin itong natupad kay Jesus. Dumating Siya sa panahon ng Roma, ang kahariang bakal. Ipinahayag Niya, "Malapit na ang kaharian ng Diyos." Nagsimula ang Kanyang kaharian sa iilang alagad, at ngayon ay lumaganap na ito sa bawat bansa. Balang araw, sa Kanyang pagbabalik, lubusan nitong pupunuin ang lupa.
+
+Nagpatirapa ang hari at ipinahayag na ang Diyos ni Daniel ay "Diyos ng mga diyos at Panginoon ng mga hari." Itinaas sa posisyon si Daniel, at hindi niya kinalimutan ang kanyang mga kaibigan.
+
+Bawat kaharian, pamahalaan, kompanya, at kayamanan ng tao ay isang kastilyong buhangin. Ang kaharian lang ng Diyos ang mananatili magpakailanman. Doon mo itayo ang iyong buhay.$q$, $q$Itinuturo sa akin ng talatang ito na bawat makalupang kapangyarihan, gaano man kasilaw, ay pansamantala lamang. Ang ginto, pilak, tanso, at bakal ay nauuwi lahat sa alikabok na tinatangay ng hangin. Inaamin ko na madalas akong humahanga sa pinahahalagahan ng mundo. Hinahangaan ko ang yaman, katayuan, at impluwensya, at labis akong nag-aalala tungkol sa mga lider at sistema sa paligid ko, na para bang sila ang may huling salita.
+
+Dahil alam kong nagtatag ang Diyos ng langit ng isang kahariang hindi kailanman mawawasak, doon ko dapat ilagay ang aking pag-asa. Si Jesus ang batong hindi tinapyas ng kamay ng tao. Lumalago ang Kanyang kaharian, at walang makapipigil dito.
+
+Sisikapin kong suriin kung saan ko itinatayo ang aking buhay. Ibinubuhos ko ba ang aking oras, pera, at lakas sa mga kastilyong buhangin na tatangayin ng susunod na alon? O namumuhunan ba ako sa mga bagay na mananatili magpakailanman: ang pagkilala sa Diyos, ang pagmamahal sa kapwa, at ang pagbabahagi ng ebanghelyo?
+
+Pinalalakas din ng katapatan ni Daniel ang loob ko. Nang itaas siya sa posisyon, inalala niya ang kanyang mga kaibigan. Dahil dito, maghahanap ako ng mga paraan para iangat ang iba kapag binibigyan ako ng Diyos ng pabor, sa halip na sarilinin ang lahat.
+
+Ngayong araw, pipili ako ng isang bagay na may walang-hanggang halaga at ibibigay ko rito ang buong atensyon ko.$q$, $q$Hari ng mga hari, salamat po na ang Inyong kaharian ay hindi kailanman mawawasak. Bawat ibang kapangyarihan ay bumabangon at bumabagsak, pero Kayo ay naghahari magpakailanman. Patawarin po Ninyo ako sa pagiging madaling humanga sa mga bagay na hindi magtatagal. Tulungan po Ninyo akong itayo ang buhay ko sa matibay na batong si Jesus at sa Kanyang kaharian. Bigyan po Ninyo ako ng mga matang nakakakita sa walang hanggan at ng tapang na ipuhunan dito ang buhay ko. At kapag pinagpapala N'yo ako, tulungan po Ninyo akong alalahanin at iangat ang iba sa daan. Sa pangalan ni Jesus, amen.$q$, NULL),
   (DATE '2026-12-09', $q$Kapag Lahat ay Yumuyukod$q$, $q$Dalawang taon nang kusinero si Joshua sa isang cargo ship nang magsimula ang bagong kaayusan.
 
 Sa isang daungan sa ibang bansa, nagsimulang bumili ang ilan sa mga crew ng mga karton ng murang sigarilyo at itinatago ang mga ito sa mga bodega ng barko. Sa susunod na daungan, ibinebenta nila ang mga ito sa isang kontak sa pier nang hindi nagbabayad ng buwis. Malaki ang tubo. "Ginagawa 'yan ng lahat sa rutang ito," paliwanag ng chief steward na si Herminio. "Small thing lang. Hindi malalaman ng kompanya."
@@ -347,6 +393,45 @@ Dahil alam kong babalik Siya sa mga ulap ng langit, hindi ako dapat mamuhay na p
 Gusto ko ring ibahagi ang mabuting balitang ito. Sa paligid ko ngayong araw ay may isang taong nag-iisa, nagdadalamhati, o malayo sa Diyos. Maghahanap ako ng isang taong mapagpapala, sa pamamagitan ng pagbisita, pagtawag, regalo, o isang simpleng salita tungkol sa Haring bumaba para sa atin.
 
 Ngayong araw, yumuyukod ako sa harap ni Jesus, ang Anak ng Tao at Hari ng mga hari.$q$, $q$Matanda sa mga Araw, naghahari po Kayo sa kaluwalhatian at kabanalan magpakailanman. Salamat po sa pagpapadala Ninyo sa Inyong Anak, ang Anak ng Tao, para isilang para sa amin nang may kababaang-loob. Panginoong Jesus, bumaba po Kayo mula sa langit para kami ay maging bahagi ng Inyong walang-hanggang kaharian. Sinasamba ko po Kayo ngayong araw bilang aking Tagapagligtas at Hari. Punuin po Ninyo ng kagalakan at pasasalamat ang aming pagdiriwang, at panatilihin po Ninyong nakatuon sa Inyo ang aking puso. Gamitin po Ninyo ako ngayong araw para ibahagi ang Inyong pag-ibig sa isang taong nangangailangan nito. Dumating po Kayo agad, Panginoon, sa mga ulap ng langit. Sa pangalan ni Jesus, amen.$q$, NULL),
+  (DATE '2026-12-26', $q$Hindi Sila ang May Huling Salita$q$, $q$Nasa isang kanto malapit sa pampublikong paaralan ang maliit na panaderya ni Edna. Tuwing umaga bago magbukang-liwayway, nagluluto siya ng pandesal, ensaymada, at ng sikat niyang ube roll. Pumipila ang mga estudyante bago ang klase. Dumaraan ang mga magulang papunta sa trabaho.
+
+Pagkatapos ay nagbukas ang isang malaking bakery chain ng sangay mismo sa tapat ng kalye.
+
+Noong una, hindi nag-alala si Edna. May puwang naman para sa dalawa. Pero hindi patas lumaban ang bagong sangay. Ilang buwan nilang ibinaba ang presyo nang mas mababa pa sa kanya, sinasadyang malugi para lang mapaalis siya. May nag-post ng mga pekeng review online, sinasabing nagkasakit daw ang mga estudyante dahil sa tinapay niya. Tatlong beses dumating ang isang health inspector sa loob ng isang buwan dahil sa mga reklamong walang pangalan.
+
+Pumasa ang panaderya niya sa bawat inspeksyon. Pero nagawa na ang pinsala. Bumaba sa kalahati ang benta. Kinailangang pakawalan ni Edna ang isa sa dalawa niyang katulong. May mga gabing nakaupo siya sa walang-laman niyang tindahan pagkatapos magsara at umiiyak.
+
+Sinasamahan siya ng asawa niyang si Ruben, isang mekaniko ng jeepney. "Ituloy mo lang ang pagluluto, Edna," sabi niya. "Ituloy mo lang ang pagluluto ng tapat na tinapay."
+
+Kaya iyon ang ginawa niya. Hindi niya sinagot nang may galit ang mga pekeng review. Pinanatili niyang patas ang kanyang mga presyo, malinis ang kanyang tindahan, at sariwa ang kanyang tinapay. Patuloy na dumarating ang mga tapat niyang suki, kahit kumaunti sila.
+
+Makalipas ang isang taon, lumabas na ang branch manager sa tapat ng kalye siya pala ang nasa likod ng mga pekeng review at reklamo. Tinanggal siya ng kompanya, humingi ito ng tawad sa publiko, at hindi nagtagal ay tuluyang isinara ang sangay.
+
+Sa unang umaga matapos itong magsara, umabot hanggang kanto ang pila sa labas ng panaderya ni Edna. Ngumiti sa kanya ang isang guro na nasa unahan ng pila. "Hindi kami tumigil sa paniniwala sa inyo, Ma'am Edna."
+
+Iniabot ni Edna sa kanya ang isang mainit na ube roll. "Mahabang taon iyon," sabi niya. "Pero hindi sila ang nagkaroon ng huling salita."$q$, $q$Labis na binagabag si Daniel ng kanyang pangitain. Kaya nagtanong siya sa isa sa mga nilalang sa langit na nakatayo sa malapit para ipaliwanag ito. Maikli ang sagot: "Ang apat na malalaking halimaw na ito ay apat na haring babangon mula sa lupa. Ngunit tatanggapin ng mga banal ng Kataas-taasan ang kaharian at aangkinin ito magpakailanman" (t. 17–18).
+
+Gusto pang malaman ni Daniel ang higit pa tungkol sa ikaapat na halimaw at lalo na sa maliit na sungay na nagsasalita ng mapagmataas na mga salita. Nalaman niyang ang sungay na ito ay "magsasalita laban sa Kataas-taasan at aapihin ang mga banal," at susubukang baguhin ang mga itinakdang panahon at kautusan ng Diyos (t. 25). Nakikita ito ng maraming guro ng Bibliya bilang larawan ng huling kaaway ng bayan ng Diyos bago bumalik si Cristo. Nakikita naman dito ng iba ang bawat pinunong nagtataas ng sarili laban sa Diyos. Alinman dito, malinaw ang punto.
+
+Haharapin ng bayan ng Diyos ang tunay na pagsalungat. Sinasabi ng talata 21 na nakipagdigma ang sungay laban sa mga banal "at nanaig laban sa kanila." Tapat iyan. Minsan, mukhang nananalo ang kasamaan.
+
+Pero pansinin ang hangganan ng panahon: "isang panahon, mga panahon, at kalahating panahon" (t. 25). Sinukat at nilimitahan ang panahon ng kasamaan. Hindi ito tumatagal magpakailanman.
+
+Pagkatapos: "Magtitipon ang hukuman, at aalisin ang kanyang kapangyarihan at lubusang wawasakin magpakailanman" (t. 26). At ibibigay ang kaharian "sa bayan, sa mga banal ng Kataas-taasan" (t. 27).
+
+Kahapon, nakita natin na sa Anak ng Tao ang kaharian. Ngayon, natutunan natin na ibinabahagi Niya ito sa Kanyang bayan. Ang mga inapi ay maghahari kasama Niya.
+
+Nababagabag pa rin si Daniel nang matapos ang pangitain. Okay lang iyon. Hindi natin kailangang maunawaan ang bawat detalye. Kailangan lang nating alalahanin kung sino ang may huling salita.$q$, $q$Itinuturo sa akin ng talatang ito na totoo ang pagsalungat laban sa bayan ng Diyos, pero pansamantala lamang ito. Malinaw na sinabi kay Daniel na mananaig ang mapagmataas na sungay laban sa mga banal sa loob ng isang panahon. Inaamin ko na kapag nakikita kong nagtatagumpay ang kasamaan, minsan ay naiisip ko kung nakalimutan na ba ng Diyos ang Kanyang bayan.
+
+Pero dahil alam kong nilagyan ng Diyos ng hangganan ang panahon ng kasamaan, makapagtitiis ako nang may pag-asa. Magtitipon ang hukuman ng langit. Hahatulan ang bawat kawalang-katarungan. At ibibigay ang kaharian sa mga banal ng Kataas-taasan.
+
+Namamangha ako na ibinabahagi ni Jesus, ang Anak ng Tao, ang Kanyang walang-hanggang kaharian sa mga karaniwang mananampalatayang tulad ko. Dahil dito, sisikapin kong huwag sumuko kapag mabigat ang kapalit ng pagsunod kay Cristo. Patuloy kong gagawin ang tama, kahit mukhang walang nakapapansin.
+
+Naaaliw din ako na nabagabag si Daniel at hindi niya naunawaan ang lahat. Hindi ko kailangang malaman ang lahat ng sagot tungkol sa hinaharap. Kailangan ko lang magtiwala sa Isang may hawak nito.
+
+Habang nagtatapos ang taong ito, papangalanan ko ang isang bahagi ng buhay ko kung saan pinanghinaan ako ng loob dahil sa pagsalungat, at ilalagay ko ito sa mga kamay ng Diyos, nagtitiwalang Siya ang magkakaroon ng huling salita.$q$, $q$Kataas-taasang Diyos, salamat po na hindi magtatagal magpakailanman ang kasamaan. Kapag nakikita ko ang kawalang-katarungan at pagsalungat laban sa Inyong bayan, tulungan po Ninyo akong alalahanin na Kayo ang naglagay ng hangganan nito. Bigyan po Ninyo ako ng pagtitiis para patuloy na gawin ang tama kahit mahirap. Salamat po sa kamangha-manghang pangako na makababahagi ang Inyong mga banal sa walang-hanggang kaharian ng Inyong Anak. Kapag hindi ko naiintindihan ang lahat tungkol sa hinaharap, tulungan po Ninyo akong magtiwala sa Inyo. Kayo po ang may huling salita sa buhay ko at sa buong lupa. Sa pangalan ni Jesus, amen.$q$, $q$Napakagandang linggo! Noong Lunes, sinuri ng mga kaaway ni Daniel ang kanyang buhay at wala silang natagpuang mali, kaya binitag nila siya sa pamamagitan ng kanyang pananampalataya. Noong Martes, nanalangin at nagpasalamat si Daniel "gaya ng ginagawa niya noon," kahit nangangahulugan ito ng yungib ng mga leon. Noong Miyerkoles, isinara ng Diyos ang bibig ng mga leon, at ipinahayag ng hari sa buong imperyo na ang Diyos ni Daniel ang buhay na Diyos. Noong bisperas ng Pasko, nakita ni Daniel ang apat na halimaw na umaahon mula sa nagngangalit na dagat. Noong araw ng Pasko, nagalak tayo habang dumating ang Anak ng Tao sa harap ng Matanda sa mga Araw at tinanggap ang isang walang-hanggang kaharian. At ngayong araw, natutunan natin na magngangalit ang kasamaan sa loob lang ng limitadong panahon, pero aangkinin ng mga banal ng Kataas-taasan ang kaharian magpakailanman.
+
+Sa susunod na linggo, isasara natin ang taon sa loob ng apat na araw. Makakakita si Daniel ng isa pang pangitain, tungkol sa isang lalaking tupa at isang kambing, at tutulungan siya ng anghel na si Gabriel na maunawaan ito. Pagkatapos, sa huling dalawang araw ng taon, luluhod tayo kasama ni Daniel habang nananalangin siya ng isang taos-pusong panalangin ng pagtatapat, humihingi ng awa sa Diyos hindi dahil sa ating katuwiran, kundi dahil sa Kanyang dakilang habag. 🏁$q$),
   (DATE '2026-12-28', $q$Hanggang Kailan, Panginoon?$q$, $q$Labinsiyam na taong gulang ang anak ni Perla na si Jerome nang umalis siya ng bahay. Nagkaroon sila ng kakila-kilabot na pagtatalo ng kanyang tatay tungkol sa mga kaibigang sinasamahan niya at sa perang nawawala sa drawer. Ibinalibag ni Jerome ang pinto at hindi na bumalik.
 
 Noong una, may mga naririnig na balita si Perla. May nakakita raw sa kanya sa lungsod. May nagsabing nagtatrabaho siya sa isang car wash. May nagsabing may problema siya. Pagkatapos, sa mahabang panahon, wala nang balita.
@@ -386,6 +471,78 @@ Dahil alam kong nagbigay ang Diyos ng tiyak na hangganan sa paghihirap sa pangit
 Dahil dito, sisikapin kong panatilihing "bukas ang ilaw sa beranda" sa aking mga panalangin. Hindi ako susuko sa pananalangin para sa mga tao at sitwasyong matagal ko nang pinapasan.
 
 Habang nagtatapos ang taong ito, isusulat ko ang mga pangalan ng mga taong hinihintay ko sa Diyos, at mangangako akong patuloy silang ipapanalangin sa bagong taon.$q$, $q$Panginoon ng kasaysayan, itinataas N'yo po ang mga hari at ibinababa sila, at walang anuman ang nasa labas ng Inyong kontrol. Salamat po na may hangganang itinakda N'yo sa bawat panahon ng paghihirap. Alam po Ninyo kung gaano na ako katagal naghihintay at nananalangin. Bigyan po Ninyo ako ng lakas na huwag sumuko. Panatilihin po Ninyong nag-aalab ang aking pananampalataya tulad ng ilaw na iniwang bukas para sa mga mahal ko. Nagtitiwala po ako na sa Inyong perpektong panahon, ibabalik N'yo ang nasira. Salamat po sa pagiging tapat Ninyo kahit mahaba ang paghihintay. Sa pangalan ni Jesus, amen.$q$, NULL),
+  (DATE '2026-12-29', $q$Pagkatapos ay Bumangon Ako$q$, $q$Dalawampu't dalawang taon nang komadrona si Aurora sa maliit na lying-in clinic sa kanilang barangay. Mahigit dalawang libong sanggol na ang natulungan niyang isilang. Kilala niya sa pangalan ang karamihan sa mga bata sa bayan, dahil siya ang unang humawak sa kanila.
+
+Pero isang gabi noong Disyembre, may isang nawala sa kanya.
+
+Biglang nagkaproblema ang panganganak. Ginawa ni Aurora ang lahat ng itinuro sa kanya. Tumawag siya ng ambulansya, sumama sa batang ina papunta sa ospital, at hinawakan ang kamay nito sa buong biyahe. Nagsikap nang husto ang mga doktor. Pero hindi nakaligtas ang sanggol.
+
+Umuwi si Aurora nang madaling-araw at umupo sa mesa sa kusina nang hindi man lang binubuksan ang ilaw. Ipinagtimpla siya ng kape ng asawa niyang si Nicanor, pero hindi niya ito ininom. Paulit-ulit na binabalikan ng isip niya ang bawat minuto. May nakaligtaan ba siya? Bakit ito nangyari? Bakit sa mabait na batang inang iyon, na nakapili na ng pangalan?
+
+Wala siyang sagot. Masama ang pakiramdam niya. Dalawang araw siyang hindi lumabas ng bahay.
+
+Sa ikatlong umaga, tumunog ang kanyang telepono. Ang klinika iyon. Nanganganak ang isang babae mula sa kabilang kalye, at wala sa bayan ang isa pang komadrona.
+
+Ilang sandaling nakaupo si Aurora, nakatingin sa telepono. Pagkatapos ay dahan-dahan siyang tumayo, naghilamos, at isinuot ang kanyang uniporme.
+
+Makalipas ang tatlong oras, may hawak na siyang isang malusog at umiiyak nang malakas na sanggol na lalaki. Sabay na tumawa at umiyak ang ina.
+
+Pag-uwi ni Aurora nang gabing iyon, nakita niyang naghihintay sa kanyang gate ang batang inang nawalan ng sanggol. Kumabog ang dibdib ni Aurora. Pero niyakap lang siya ng babae.
+
+"Salamat po at hindi n'yo ako iniwan noong gabing iyon," bulong niya. "At salamat po sa pagbalik n'yo."$q$, $q$Habang sinisikap ni Daniel na maunawaan ang pangitain, may isang "may anyong tulad ng tao" na tumayo sa harap niya, at may tinig na tumawag, "Gabriel, ipaliwanag mo sa lalaking ito ang pangitain" (t. 16). Si Gabriel ang parehong anghel na magbabalita balang araw ng kapanganakan ni Juan Bautista at ni Jesus.
+
+Labis na natakot si Daniel kaya nagpatirapa siya. Hinawakan siya ni Gabriel, tinulungang tumayo, at nagpaliwanag. Ang lalaking tupa ay "ang mga hari ng Media at Persia." Ang kambing ay "ang hari ng Gresya," at ang malaking sungay nito ay ang unang hari. Ang apat na sungay ay apat na kahariang darating pagkatapos niya (t. 20–22).
+
+Pagkatapos ay inilarawan ni Gabriel ang "isang mapangahas na hari, bihasa sa pakana" (t. 23). Magiging makapangyarihan at mapanlinlang siya. Wawasakin niya ang marami at "tatayo pa laban sa Prinsipe ng mga prinsipe," ang Diyos mismo. "Gayunman, siya'y babaliin, ngunit hindi ng kamay ng tao" (t. 25). Muli, ang Diyos mismo ang haharap sa mapagmataas na pinuno, gaya ng batong "hindi tinapyas ng kamay ng tao" na tumama sa rebulto sa kabanata 2.
+
+Pansinin ang naging reaksyon ni Daniel sa dulo. "Ako, si Daniel, ay napagod at ilang araw na nagkasakit. Pagkatapos ay bumangon ako at itinuloy ang gawain ng hari. Naguluhan ako sa pangitain; hindi ito maunawaan" (t. 27).
+
+Kahit si Daniel, ang dakilang tagapagpaliwanag ng mga panaginip, ay hindi naunawaan ang lahat. Nanlumo siya at nagkasakit. Pero pagkatapos ay bumangon siya at bumalik sa trabaho.
+
+Napakagandang larawan iyan ng pananampalataya. Hindi natin kailangang maunawaan ang lahat ng ginagawa ng Diyos para patuloy na maglingkod sa Kanya. Minsan, ang pananampalataya ay simpleng pagbangon at paggawa ng susunod na tapat na hakbang.$q$, $q$Itinuturo sa akin ng talatang ito na okay lang na hindi ko maunawaan ang lahat ng ginagawa ng Diyos. Isa si Daniel sa pinakamarunong na taong nabuhay kailanman, at kahit siya ay nagsabing ang pangitain ay "hindi maunawaan." Inaamin ko na madalas ay gusto ko munang may paliwanag bago ako handang sumulong. Gusto kong malaman kung bakit nangyari ang isang bagay bago ko ito ipagkatiwala sa Diyos.
+
+Naaaliw ako na hinawakan ni Gabriel si Daniel at tinulungan itong tumayo. Dahil alam kong sinasalubong ako ng Diyos sa aking kahinaan at marahan Niya akong itinatayo, hindi ako dapat mahiya kapag nanlulumo ako.
+
+Lubos din akong hinahamon ng mga salitang "Pagkatapos ay bumangon ako at itinuloy ang gawain ng hari." May mga pagkakataon ngayong taon na napabagsak ako ng kabiguan, kalituhan, o pagdadalamhati. Ang ilan sa mga tanong na iyon ay wala pa ring sagot. Pero kaya ko pa ring bumangon at gawin ang susunod na tapat na hakbang.
+
+Dahil dito, sisikapin kong patuloy na maglingkod sa Diyos kahit hindi ko maunawaan ang Kanyang mga daan. Magtitiwala ako sa Kanyang pagkatao kahit hindi ko masundan ang Kanyang plano.
+
+Habang nagtatapos ang taon, tutukuyin ko ang isang bahagi kung saan tumigil ako sa paglilingkod dahil nasaktan o naguluhan ako, at hihingi ako sa Diyos ng lakas na bumangon muli.$q$, $q$Panginoon, may mga bagay po sa buhay ko na hindi ko maunawaan. Ang ilan sa mga tanong ngayong taon ay wala pa ring sagot. Salamat po na hindi ko kailangang maunawaan ang lahat para magtiwala sa Inyo. Kapag nanlulumo ako, hawakan po Ninyo ako at itayo, gaya ng pagtatayo N'yo kay Daniel. Bigyan po Ninyo ako ng lakas na bumangon at gawin ang susunod na tapat na hakbang na itinawag N'yo sa akin. Tulungan po Ninyo akong magtiwala sa Inyong puso kahit hindi ko makita ang Inyong plano. Sa pangalan ni Jesus, amen.$q$, NULL),
+  (DATE '2026-12-30', $q$Nagkamali Kami$q$, $q$Hangga't natatandaan ni Benedicto, hindi nag-uusap ang kanyang pamilya at ang mga pinsan nila sa kabilang ibayo ng ilog. Sa mga reunion, magkahiwalay ang kanilang mesa. Nang mamatay ang Tito Pablo niya, tumanggi ang kanyang tatay na pumunta sa libing. Ang tanging sinabi sa kanya kailanman ay, "Dinaya nila tayo sa lupa."
+
+Ngayon, animnapu't walong taong gulang na si Benedicto, isang retiradong mangingisda, at wala na ang kanyang mga magulang. Habang nililinis ang lumang baul na kahoy ng kanyang tatay, nakakita siya ng isang bungkos ng mga sulat na nakatali ng pisi.
+
+Umupo siya sa sahig at isa-isang binasa ang mga ito. Habang nagbabasa, nagsimulang manginig ang kanyang mga kamay.
+
+Iba ang kuwentong isinasalaysay ng mga sulat. Limampung taon na ang nakalipas, nangutang ang kanyang lolo sa tatay ni Tito Pablo para makabili ng bangka. Nang lumubog ang bangka sa isang bagyo, hindi kailanman nabayaran ng pamilya ni Benedicto ang utang. Sa halip, inilipat nila nang ilang metro ang mga batong-hangganan ng kanilang pinaghahatiang lupa sa gabi. Nang magreklamo ang pamilya ni Tito Pablo, inakusahan sila ng tatay ni Benedicto na nagsisinungaling.
+
+Hindi pala ang mga pinsan ang nandaya. Ang sarili niyang pamilya pala.
+
+Hindi nakatulog si Benedicto nang gabing iyon. Kinaumagahan, isinuot niya ang pinakamaganda niyang polo shirt, dinala ang mga sulat, at tumawid sa ilog.
+
+Binuksan ng pinsan niyang si Rodrigo ang pinto, gulat at naghihinala. Hindi na nagtalumpati si Benedicto. Iniabot niya ang mga sulat sa nanginginig niyang mga kamay.
+
+"Rodrigo," sabi niya, "nagkamali kami. Nagkamali ang lolo ko. Nagkamali ang tatay ko. Hindi ko alam, pero dapat ay nagtanong ako. Patawarin mo ako sa ginawa ng pamilya ko sa pamilya mo."
+
+Matagal na nagbasa si Rodrigo. Pagkatapos ay tumingala siya nang basa ang mga mata at tumabi sa pintuan.
+
+"Pasok ka, Pinsan," sabi niya. "Siguro gutom ka na."$q$, $q$Nagsisimula ang kabanata 9 sa isang simpleng ginagawa ni Daniel: binabasa niya ang kanyang Bibliya. Pinag-aaralan niya ang aklat ni Jeremias at natagpuan ang pangako ng Diyos na tatagal nang pitumpung taon ang pagkatiwangwang ng Jerusalem (Jeremias 25:11–12). Sa panahong ito, halos pitumpung taon na ang lumipas mula nang dalhin si Daniel sa Babilonia. Malapit nang matapos ang panahon!
+
+Paano tumugon si Daniel? Hindi lang siya umupo at naghintay. "Ibinaling ko ang aking pansin sa Panginoong Diyos upang hanapin Siya sa panalangin at pagsusumamo, na may pag-aayuno, sako, at abo" (t. 3). Hindi ginawang tamad ng pangako ng Diyos si Daniel. Inudyukan siya nitong manalangin.
+
+Pansinin kung paano nagsimula ang kanyang panalangin. Una, pinuri niya ang Diyos bilang "dakila at kahanga-hanga," ang Diyos na tumutupad sa Kanyang tipan ng pag-ibig (t. 4). Pagkatapos ay nagtapat siya: "Nagkasala kami at gumawa ng mali. Gumawa kami ng kasamaan at naghimagsik" (t. 5).
+
+"Kami" ang sinabi ni Daniel. Isa siya sa pinakatapat na tao sa Bibliya. Wala saanman sa Kasulatan na nakatala ang isang kasalanan sa kanyang buhay. Pero hindi siya nagturo sa iba. Tumayo siya kasama ng kanyang bayan at ipinagtapat ang kanilang kasalanan na para bang sa kanya. Inamin niya na hindi sila nakinig sa mga propetang isinugo ng Diyos.
+
+Pagkatapos ay pinaghambing niya ang Diyos at ang Kanyang bayan: "Sa Inyo, O Panginoon, ang katuwiran, ngunit sa araw na ito ay nababalot kami ng kahihiyan" (t. 7). Pero sa gitna ng lahat ng kahihiyang iyon, kumapit siya sa pag-asa: "Sa Panginoon nating Diyos ang habag at kapatawaran" (t. 9).
+
+Ganito ang anyo ng tunay na pagtatapat. Tapat ito tungkol sa kasalanan, sapat ang kababaang-loob para sabihing "kami," at punô ng pag-asa sa awa ng Diyos. At madalas, nagsisimula ito sa simpleng pagbubukas ng Salita ng Diyos.$q$, $q$Itinuturo sa akin ng talatang ito na ang pagbabasa ng Salita ng Diyos ay dapat umakay sa akin sa panalangin. Nagbasa si Daniel ng isang pangako at agad siyang bumaling sa Diyos nang buong puso. Inaamin ko na madalas kong binabasa ang Bibliya na parang ibang libro lang. Nag-iipon ako ng impormasyon pero hindi ko hinahayaang udyukan ako nitong manalangin, magtapat, o kumilos.
+
+Hinahamon din ako ng paraan ng pagsasabi ni Daniel ng "kami." Madali para sa akin na ituro ang mga kasalanan ng aking pamilya, simbahan, o bansa, na para bang wala akong kinalaman sa mga iyon. Si Daniel, kahit tapat, ay mapagpakumbabang tumayo kasama ng kanyang bayan at ipinagtapat ang kanilang mga kasalanan na para bang sa kanya. Dapat kong hilingin sa Panginoon na bigyan ako ng parehong kababaang-loob.
+
+Dahil alam kong sa Diyos ang katuwiran at kailangan ko ang Kanyang awa gaya ng sinuman, sisikapin kong tumigil sa paninisi at magsimulang magtapat. Kung saan nakagawa ng mali sa iba ang aking pamilya o komunidad, puwedeng ako ang magsabing, "Nagkamali kami," at magsikap na ayusin ang mga bagay.
+
+Dahil sa Diyos ang habag at kapatawaran, hindi ko kailangang matakot sa pagtatapat. Habang nagtatapos ang taong ito, maglalaan ako ng oras ngayong araw para basahin nang dahan-dahan ang Salita ng Diyos at hayaan itong umakay sa akin sa tapat na panalangin tungkol sa sarili kong buhay.$q$, $q$Dakila at kahanga-hangang Diyos, tinutupad po Ninyo ang Inyong tipan ng pag-ibig sa mga nagmamahal sa Inyo. Inaamin ko po na ako'y nagkasala at gumawa ng mali. Hindi po ako laging nakinig sa Inyong Salita. Patawarin po Ninyo ako sa mga pagkakataong sinisi ko ang iba sa halip na mapagpakumbabang magtapat. Bigyan po Ninyo ako ng puso ni Daniel, para tumayo kasama ng aking pamilya, simbahan, at bansa sa tapat na panalangin. Salamat po na sa Inyo ang habag at kapatawaran. Nawa'y udyukan ako ng Inyong Salita na manalangin at magbago. Sa pangalan ni Jesus, amen.$q$, NULL),
   (DATE '2026-12-31', $q$Hindi Dahil Karapat-dapat Kami$q$, $q$Mahirap na taon ito para kay Dominic at sa asawa niyang si Leah. Helper ng karpintero si Dominic, at nang malugi ang construction company na pinagtatrabahuhan niya noong Marso, nawalan siya ng trabaho. Nagtitinda ng kakanin si Leah mula sa maliit nilang inuupahang kuwarto, pero hindi ito sapat. Pagsapit ng Disyembre, pitong buwan na silang hindi nakababayad ng upa.
 
 Ang kanilang kasera, si Lola Concepcion, ay isang tahimik na biyudang nakatira sa ground floor. Hindi siya kailanman sumigaw o nagbanta. Buwan-buwan, kapag bumababa si Dominic para sabihing hindi sila makababayad, may isinusulat lang siya sa isang maliit na berdeng kuwaderno at sinasabing, "Naiintindihan ko."
@@ -432,22 +589,22 @@ Ngayong gabi, habang nagtatapos ang taong ito, maglalaan ako ng oras para pasala
 
 INSERT INTO public.schema_migrations (version, filename, note)
 VALUES ('132', '132_devo_2026_12_tl_final_batch2.sql',
-        'S116 Dec 2026 Tagalog final text (2nd reviewer) for Dec 9-12,14-15,23-25,28,31; marked reviewed')
+        'S116 Dec 2026 Tagalog final text (2nd reviewer + 4 Pastor fixes) for Dec 8-12,14-15,23-26,28-31; marked reviewed')
 ON CONFLICT (version) DO UPDATE
   SET filename = EXCLUDED.filename, note = EXCLUDED.note, applied_at = now();
 
-SELECT 'the 11 days are reviewed (expect 11)' AS checkpoint,
+SELECT 'the 15 days are reviewed (expect 15)' AS checkpoint,
        CASE WHEN (SELECT count(*) FROM public.devotionals
                    WHERE church_id = (SELECT id FROM public.churches WHERE slug='rosehill')
-                     AND entry_date IN (DATE '2026-12-09', DATE '2026-12-10', DATE '2026-12-11', DATE '2026-12-12', DATE '2026-12-14', DATE '2026-12-15', DATE '2026-12-23', DATE '2026-12-24', DATE '2026-12-25', DATE '2026-12-28', DATE '2026-12-31')
-                     AND tl_status = 'reviewed') = 11
+                     AND entry_date IN (DATE '2026-12-08', DATE '2026-12-09', DATE '2026-12-10', DATE '2026-12-11', DATE '2026-12-12', DATE '2026-12-14', DATE '2026-12-15', DATE '2026-12-23', DATE '2026-12-24', DATE '2026-12-25', DATE '2026-12-26', DATE '2026-12-28', DATE '2026-12-29', DATE '2026-12-30', DATE '2026-12-31')
+                     AND tl_status = 'reviewed') = 15
             THEN 'PASS' ELSE 'FAIL' END AS status
 UNION ALL
-SELECT 'December reviewed so far (expect 23 if 131 was run)',
+SELECT 'all 27 December days reviewed (needs 131 too)',
        CASE WHEN (SELECT count(*) FROM public.devotionals
                    WHERE church_id = (SELECT id FROM public.churches WHERE slug='rosehill')
                      AND entry_date BETWEEN DATE '2026-12-01' AND DATE '2026-12-31'
-                     AND tl_status = 'reviewed') >= 23
+                     AND tl_status = 'reviewed') = 27
             THEN 'PASS' ELSE 'CHECK: run 131 too' END
 UNION ALL
 SELECT 'ledger 132',
