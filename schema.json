@@ -5052,6 +5052,87 @@
           "default": null,
           "is_identity": false,
           "comment": null
+        },
+        {
+          "name": "title_tl",
+          "ordinal": 17,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "scripture_text_tl",
+          "ordinal": 18,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "story_tl",
+          "ordinal": 19,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "explanation_tl",
+          "ordinal": 20,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "response_tl",
+          "ordinal": 21,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "prayer_tl",
+          "ordinal": 22,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "reflection_questions_tl",
+          "ordinal": 23,
+          "data_type": "text[]",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "weekly_summary_tl",
+          "ordinal": 24,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
+        },
+        {
+          "name": "tl_status",
+          "ordinal": 25,
+          "data_type": "text",
+          "nullable": true,
+          "default": null,
+          "is_identity": false,
+          "comment": null
         }
       ],
       "primary_key": [
@@ -20428,6 +20509,16 @@
       "security_definer": true,
       "kind": "function",
       "definition": "CREATE OR REPLACE FUNCTION public.public_devotional_dates(p_days integer DEFAULT 60)\n RETURNS TABLE(entry_date date, title text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  WITH t AS (SELECT (now() AT TIME ZONE 'Asia/Manila')::date AS today)\r\n  SELECT d.entry_date, d.title\r\n    FROM public.devotionals d, t\r\n   WHERE d.church_id = (SELECT id FROM public.churches WHERE slug = 'rosehill')\r\n     AND d.entry_date <= t.today\r\n     AND d.entry_date >= t.today - LEAST(GREATEST(COALESCE(p_days, 60), 1), 60)\r\n   ORDER BY d.entry_date DESC;\r\n$function$\n"
+    },
+    {
+      "schema": "public",
+      "name": "public_devotional_tl",
+      "arguments": "p_date date",
+      "returns": "TABLE(entry_date date, title_tl text, scripture_text_tl text, story_tl text, explanation_tl text, response_tl text, prayer_tl text, reflection_questions_tl text[], weekly_summary_tl text)",
+      "language": "sql",
+      "security_definer": true,
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION public.public_devotional_tl(p_date date DEFAULT NULL::date)\n RETURNS TABLE(entry_date date, title_tl text, scripture_text_tl text, story_tl text, explanation_tl text, response_tl text, prayer_tl text, reflection_questions_tl text[], weekly_summary_tl text)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  WITH t AS (SELECT (now() AT TIME ZONE 'Asia/Manila')::date AS today)\r\n  SELECT d.entry_date, d.title_tl, d.scripture_text_tl, d.story_tl, d.explanation_tl,\r\n         d.response_tl, d.prayer_tl, d.reflection_questions_tl, d.weekly_summary_tl\r\n    FROM public.devotionals d, t\r\n   WHERE d.church_id = (SELECT id FROM public.churches WHERE slug = 'rosehill')\r\n     AND d.entry_date = COALESCE(p_date, t.today)\r\n     AND d.entry_date <= t.today\r\n     AND d.entry_date >= t.today - 60\r\n     AND d.tl_status = 'reviewed'\r\n   LIMIT 1;\r\n$function$\n"
     },
     {
       "schema": "public",
