@@ -281,6 +281,24 @@ body{
   display:flex;gap:10px;flex-wrap:wrap;
   margin-top:14px;
 }
+/* Spec 006: English | Tagalog switch on the Bulk Paste tab + Tagalog save controls */
+.bulk-view .btn{min-height:40px;}
+.bulk-lang{display:inline-flex;border:1.5px solid var(--line-strong);border-radius:999px;overflow:hidden;margin-bottom:12px;background:#fff;}
+.bulk-lang button{border:none;background:transparent;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);padding:0 16px;min-height:40px;cursor:pointer;}
+.bulk-lang button[aria-pressed="true"]{background:var(--forest);color:#fff;}
+.tl-save{margin-top:14px;padding:12px 14px;border:1.5px solid var(--line-strong);border-radius:10px;background:var(--gold-bg);}
+.tl-save .tl-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;}
+.tl-save label{font-weight:700;color:var(--ink);}
+.tl-save select{min-height:40px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;font-family:inherit;font-size:13px;}
+.tl-save .tl-check{display:flex;align-items:center;gap:8px;min-height:40px;font-weight:600;cursor:pointer;}
+.tl-save .tl-check input{width:20px;height:20px;}
+.pi-status.kept{background:#e8e4f5;color:#4a3d8f;}
+.preview-item .pi-sub{display:block;font-size:11px;color:var(--muted);white-space:normal;margin-top:2px;}
+/* Tagalog preview rows: date + status on top, title + note full width below (phone-safe) */
+.preview-item.tl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;}
+.preview-item.tl .pi-date{min-width:0;}
+.preview-item.tl .pi-title{grid-column:1 / -1;grid-row:2;white-space:normal;overflow:visible;}
+.preview-item.tl .pi-status{white-space:nowrap;}
 
 /* Parse preview */
 .preview-section{display:none;margin-top:1rem;}
@@ -532,7 +550,27 @@ body{
   <!-- ═══════════════ BULK PASTE MODE ═══════════════ -->
   <div id="bulkView" class="bulk-view">
 
-    <div class="bulk-info">
+    <!-- Spec 006: which language this upload is. English = exactly as before. -->
+    <div class="bulk-lang" id="bulkLangPills" role="group" aria-label="Language of this upload">
+      <button type="button" data-lang="en" aria-pressed="true" onclick="setBulkLang('en')">🇺🇸 English</button>
+      <button type="button" data-lang="tl" aria-pressed="false" id="bulkLangTlBtn" onclick="setBulkLang('tl')">🇵🇭 Tagalog</button>
+    </div>
+    <div class="tl-note" id="bulkTlNote" style="display:none">Run migration 129 to add Tagalog.</div>
+
+    <div class="bulk-info" id="bulkInfoTl" style="display:none">
+      <strong>🇵🇭 Tagalog upload.</strong> This adds the Tagalog version to days that <strong>already have their English</strong>.
+      Upload the English guide first; Tagalog days with no English yet are skipped (nothing new is created).
+      <br>• <strong>Date lines:</strong> <code>☀️ Martes, Disyembre 1, 2026: Pamagat dito</code> or <code>Disyembre 3, 2026</code> + <code>Pamagat:</code> (English months work too)
+      <br>• <strong>Sections:</strong> <code>Kuwento</code> / <code>Kuwentong Paglalarawan</code>, <code>Talata</code> / <code>Kasulatan</code>, <code>Paliwanag</code>, <code>Tugon</code>, <code>Panalangin</code>, <code>Lingguhang Buod</code> (English labels work too)
+      <br><br>
+      <strong>Skipped automatically:</strong> week headers (<code>Unang Linggo</code>, <code>Linggo 2</code>, <code>Week 3</code>) and the <code>(English: …)</code> line under a title.
+      <br>
+      <strong>Bible text:</strong> if the passage is the same English text as that day's English entry, it is not saved as Tagalog.
+      <br>
+      <strong>Nothing English is changed.</strong> A section left out of your paste keeps the Tagalog already saved for that day.
+    </div>
+
+    <div class="bulk-info" id="bulkInfoEn">
       <strong>📥 Bulk Paste Mode.</strong> Copy your devotional document text (from Word, PDF, etc.) and paste below.
       The parser handles both formats:
       <br>• <strong>Plain:</strong> <code>May 1, 2025</code> with section labels like <code>Title:</code>, <code>Passage:</code>, <code>Prayer:</code>
@@ -572,7 +610,22 @@ body{
       </div>
       <div class="preview-list" id="previewList"></div>
       <div id="parseIssues" class="parse-issues" style="display:none"></div>
-      <div class="bulk-actions">
+      <!-- Spec 006: Tagalog save controls (shown instead of the English save buttons) -->
+      <div class="tl-save" id="tlSaveControls" style="display:none">
+        <div class="tl-row">
+          <label for="tlBulkStatus">Status for these days</label>
+          <select id="tlBulkStatus">
+            <option value="draft" selected>Draft</option>
+            <option value="reviewed">Reviewed (publish now)</option>
+          </select>
+        </div>
+        <label class="tl-check"><input type="checkbox" id="tlReplaceReviewed" onchange="renderPreviewTL()"> Replace days already Reviewed</label>
+        <div class="bulk-actions">
+          <button class="btn" onclick="cancelBulk()">Discard</button>
+          <button class="btn primary" id="tlBulkSaveBtn" onclick="bulkSaveTL()">💾 Save Tagalog</button>
+        </div>
+      </div>
+      <div class="bulk-actions" id="enSaveControls">
         <button class="btn" onclick="cancelBulk()">Discard</button>
         <button class="btn gold" onclick="bulkSave(false)">💾 Save All (Skip Existing)</button>
         <button class="btn primary" onclick="bulkSave(true)">⚠ Save All (Replace Existing)</button>
@@ -655,6 +708,7 @@ async function _probeTagalog(){
 async function initAdmin(){
   document.getElementById('whoName').textContent = LEADER.leaderName || 'Pastor';
   await _probeTagalog();
+  _applyBulkLangAvailability();
   await loadMonth();
   document.getElementById('bootScreen').style.display = 'none';
   document.getElementById('appShell').style.display = '';
@@ -1007,6 +1061,7 @@ function parseBulk(){
     showToast('Paste some text first', true);
     return;
   }
+  if(_bulkLang === 'tl'){ parseBulkTL(text); return; }   // Spec 006 (the upload button lands here too)
   parsedPreview = parseDevoText(text);
   renderPreview();
 }
@@ -1217,6 +1272,251 @@ function cleanBody(s){
     }
   }
   return out.join('\n').trim();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SPEC 006 — TAGALOG BULK UPLOAD
+// Adds the Tagalog version to days that ALREADY have their English row in
+// this church. Never inserts, never touches an English column. Reads/writes
+// go through the church-scoped client + RLS (no service role, no RPC).
+// ═══════════════════════════════════════════════════════════════
+let _bulkLang = 'en';
+let _tlRowsByDate = {};      // this church's rows for the parsed dates (from the DB, not just this month)
+let _tlPreviewReady = false;
+const _BULK_PH_EN = (function(){ const t = document.getElementById('bulkText'); return t ? t.getAttribute('placeholder') : ''; })();
+const _BULK_PH_TL = 'I-paste dito ang Tagalog ng buong buwan…\n\nHalimbawa:\n\n☀️ Martes, Disyembre 1, 2026: Nabunot, Pero Hindi Nakalimutan\n(English: Uprooted, But Not Forgotten)\n\n🌱 Kuwentong Paglalarawan\n…\n\n📜 Talata: Daniel 1:1–7\n…\n\n✍️ Paliwanag\n…\n\n👣 Tugon\n…\n\n🙏 Panalangin\n…\n\n☀️ Miyerkules, Disyembre 2, 2026: …';
+
+function _applyBulkLangAvailability(){
+  const btn = document.getElementById('bulkLangTlBtn');
+  if(btn) btn.style.display = _tlReady ? '' : 'none';
+  const note = document.getElementById('bulkTlNote');
+  if(note) note.style.display = _tlReady ? 'none' : '';
+  if(!_tlReady && _bulkLang === 'tl') setBulkLang('en');
+}
+
+function setBulkLang(lang){
+  if(lang === 'tl' && !_tlReady) lang = 'en';
+  if(lang !== 'en' && lang !== 'tl') return;
+  const changed = lang !== _bulkLang;
+  _bulkLang = lang;
+  document.querySelectorAll('#bulkLangPills button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  document.getElementById('bulkInfoEn').style.display = lang === 'en' ? '' : 'none';
+  document.getElementById('bulkInfoTl').style.display = lang === 'tl' ? '' : 'none';
+  const ta = document.getElementById('bulkText');
+  if(ta) ta.setAttribute('placeholder', lang === 'tl' ? _BULK_PH_TL : _BULK_PH_EN);
+  document.getElementById('enSaveControls').style.display = lang === 'en' ? '' : 'none';
+  document.getElementById('tlSaveControls').style.display = lang === 'tl' ? '' : 'none';
+  if(changed){
+    // A preview parsed in the other language must never be saved by this one.
+    parsedPreview = []; _tlRowsByDate = {}; _tlPreviewReady = false;
+    document.getElementById('previewSection').classList.remove('show');
+  }
+}
+
+// Tagalog parser. Reuses parseChunk with Tagalog (and English) labels.
+function parseDevoTextTL(rawText){
+  const TL_MONTHS = ['enero','pebrero','marso','abril','mayo','hunyo','hulyo','agosto','setyembre','oktubre','nobyembre','disyembre'];
+  const EN_MONTHS = MONTH_NAMES.map(x => x.toLowerCase());
+  const MONTHS_RE = '(?:Enero|Pebrero|Marso|Abril|Mayo|Hunyo|Hulyo|Agosto|Setyembre|Oktubre|Nobyembre|Disyembre|' +
+                    'January|February|March|April|May|June|July|August|September|October|November|December)';
+  const DAYS_RE   = '(?:Lunes|Martes|Miyerkoles|Miyerkules|Huwebes|Biyernes|Sabado|Linggo|' +
+                    'Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)';
+  const DATE_LINE_RE = new RegExp(
+    '^[^A-Za-z\\d\\n]*(?:' + DAYS_RE + ',?\\s+)?(' + MONTHS_RE + ')\\s+(\\d{1,2}),\\s*(\\d{4})(.*)$', 'gmi');
+  const L = '^[^A-Za-z\\n]*';   // emoji / bullet tolerant line start
+  const SECTION_LABEL_REGEXES = [
+    { key:'story',       re: new RegExp(L + '(?:Kuwentong\\s+Paglalarawan|Kuwento|Illustrative\\s+Story|Story)\\s*:?\\s*$', 'gmi') },
+    { key:'passage',     re: new RegExp(L + '(?:Talata|Kasulatan|Scripture\\s+Passage|Passage|Scripture)\\s*(?::\\s*(.+?))?\\s*$', 'gmi') },
+    { key:'explanation', re: new RegExp(L + '(?:Paliwanag|Expository\\s+Explanation|Explanation)\\s*:?\\s*$', 'gmi') },
+    { key:'response',    re: new RegExp(L + '(?:Tugon|Response)\\s*:?\\s*$', 'gmi') },
+    { key:'prayer',      re: new RegExp(L + '(?:Panalangin|Prayer)\\s*:?\\s*$', 'gmi') },
+  ];
+  const TITLE_LINE_RE = /^[^A-Za-z\n]*(?:Pamagat|Title)\s*:\s*(.+?)\s*$/im;
+  // Week headers: "Unang Linggo", "Ikalawang Linggo: …", "Linggo 2", "Week 3" (a trailing ": …" / "— …" allowed)
+  const WEEK_HEADER_RE = /^[^A-Za-z\n]*(?:(?:Unang|Ikalawang|Ikatlong|Ikaapat|Ikalimang)\s+Linggo|Linggo\s+\d+|Week\s+\d+)\s*(?:[:\-–—|].*)?$/gmi;
+  const WEEKLY_SUMMARY_RE = /^[^A-Za-z\n]*(?:Lingguhang\s+Buod|Weekly\s+Summary|Week\s+(?:in\s+)?Review)\s*:?\s*$/im;
+  // Our drafts put "(English: …)" under the title -- never part of any field.
+  const ENGLISH_TITLE_LINE_RE = /^[ \t]*\(\s*(?:English|Ingles)\s*:[^\n]*\)[ \t]*$/gmi;
+
+  const matches = [];
+  let m;
+  while((m = DATE_LINE_RE.exec(rawText)) !== null){
+    const [full, monthName, day, year, extras] = m;
+    const lower = monthName.toLowerCase();
+    let monthIdx = TL_MONTHS.indexOf(lower);
+    if(monthIdx < 0) monthIdx = EN_MONTHS.indexOf(lower);
+    if(monthIdx < 0) continue;
+    const dayN = parseInt(day, 10), yearN = parseInt(year, 10);
+    if(!(dayN >= 1 && dayN <= 31) || yearN < 2020 || yearN > 2099) continue;
+    // A real calendar date only (no "Pebrero 30")
+    const probe = new Date(yearN, monthIdx, dayN);
+    if(probe.getMonth() !== monthIdx) continue;
+    const { title } = parseDateLineExtras(extras);
+    matches.push({ iso: `${yearN}-${pad(monthIdx+1)}-${pad(dayN)}`, titleFromLine: title, start: m.index, headerEnd: m.index + full.length });
+  }
+  const out = [];
+  for(let i=0; i<matches.length; i++){
+    const cur = matches[i];
+    const nextStart = (i+1 < matches.length) ? matches[i+1].start : rawText.length;
+    let chunk = rawText.substring(cur.headerEnd, nextStart).replace(ENGLISH_TITLE_LINE_RE, '');
+    const parsed = parseChunk(chunk, cur.titleFromLine, { WEEK_HEADER_RE, WEEKLY_SUMMARY_RE, TITLE_LINE_RE, SECTION_LABEL_REGEXES });
+    parsed.entry_date = cur.iso;
+    out.push(parsed);
+  }
+  // The same date twice: the later one wins (flagged in the preview).
+  const byDate = {};
+  out.forEach(e => { if(byDate[e.entry_date]) e._dupOf = true; byDate[e.entry_date] = e; });
+  const dupDates = out.filter(e => e._dupOf).map(e => e.entry_date);
+  const final = Object.keys(byDate).sort().map(k => byDate[k]);
+  final.forEach(e => { e._dup = dupDates.includes(e.entry_date); delete e._dupOf; });
+  return final;
+}
+
+// Bible text: saved as Tagalog only when it differs from that day's English
+// scripture_text (whitespace-insensitive) -- our drafts carry the English verses.
+function _tlNormText(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+function _tlPassageToSave(e, row){
+  const t = _tlNormText(e.scripture_text);
+  if(!t) return null;
+  if(row && t === _tlNormText(row.scripture_text)) return null;
+  return e.scripture_text;
+}
+// 'update' | 'skip' (no English yet) | 'kept' (already Reviewed, box not ticked)
+function _tlDayStatus(e){
+  const row = _tlRowsByDate[e.entry_date];
+  if(!row) return 'skip';
+  const replace = document.getElementById('tlReplaceReviewed').checked;
+  if(row.tl_status === 'reviewed' && !replace) return 'kept';
+  return 'update';
+}
+
+async function parseBulkTL(text){
+  parsedPreview = parseDevoTextTL(text);
+  _tlRowsByDate = {}; _tlPreviewReady = false;
+  const section = document.getElementById('previewSection');
+  const list = document.getElementById('previewList');
+  document.getElementById('previewCount').textContent = parsedPreview.length;
+  document.getElementById('parseIssues').style.display = 'none';
+  list.innerHTML = '<div style="text-align:center;color:var(--muted);font-style:italic;padding:14px">Checking which days have English…</div>';
+  section.classList.add('show');
+  if(!parsedPreview.length){ renderPreviewTL(); return; }
+  try{
+    const dates = parsedPreview.map(e => e.entry_date);
+    // Church-scoped client + RLS: only this church's rows come back.
+    const {data, error} = await db.from('devotionals')
+      .select('id,entry_date,scripture_text,tl_status,title_tl,story_tl,explanation_tl,response_tl,prayer_tl,weekly_summary_tl,scripture_text_tl')
+      .in('entry_date', dates);
+    if(error) throw error;
+    (data || []).forEach(r => { _tlRowsByDate[r.entry_date] = r; });
+    _tlPreviewReady = true;
+  }catch(e){
+    // Fail closed: without knowing which days exist, nothing can be saved.
+    console.error('Tagalog preview lookup failed:', e);
+    _tlPreviewReady = false;
+    list.innerHTML = '<div style="text-align:center;color:var(--red);padding:14px">Could not check the English days: ' + escapeHTML(e && e.message ? e.message : 'unknown error') + '. Nothing will be saved — try Parse & Preview again.</div>';
+    document.getElementById('tlBulkSaveBtn').disabled = true;
+    return;
+  }
+  renderPreviewTL();
+}
+
+function renderPreviewTL(){
+  if(_bulkLang !== 'tl') return;
+  const list = document.getElementById('previewList');
+  const issuesEl = document.getElementById('parseIssues');
+  const saveBtn = document.getElementById('tlBulkSaveBtn');
+  if(!parsedPreview.length){
+    list.innerHTML = '<div style="text-align:center;color:var(--muted);font-style:italic;padding:14px">Nothing parsed. Check the date lines (e.g. <code>Disyembre 3, 2026</code>) and try again.</div>';
+    issuesEl.style.display = 'none';
+    saveBtn.disabled = true;
+    return;
+  }
+  if(!_tlPreviewReady){ saveBtn.disabled = true; return; }
+  const LBL = { update:'✅ will update', skip:'⚠️ no English yet — skipped', kept:'🔒 already Reviewed — kept' };
+  const CLS = { update:'new', skip:'warn', kept:'kept' };
+  let nUpdate = 0;
+  list.innerHTML = parsedPreview.map(e => {
+    const st = _tlDayStatus(e);
+    if(st === 'update') nUpdate++;
+    const dt = new Date(e.entry_date + 'T00:00:00');
+    const dateLabel = dt.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    const title = e.title ? escapeHTML(e.title) : '<em style="color:var(--red)">missing title</em>';
+    const summaryBadge = e.weekly_summary
+      ? `<span style="display:inline-block;margin-left:8px;font-size:10.5px;background:rgba(46,125,107,.15);color:#2e7d6b;padding:1px 7px;border-radius:10px;font-weight:600;letter-spacing:.02em" title="Lingguhang Buod captured">📝 buod</span>`
+      : '';
+    const row = _tlRowsByDate[e.entry_date];
+    const sub = st === 'skip' ? 'Upload the English for this day first.'
+              : st === 'kept' ? 'Tick “Replace days already Reviewed” to overwrite.'
+              : (row && row.tl_status === 'reviewed' ? 'Replaces the Reviewed Tagalog.' : (row && row.tl_status === 'draft' ? 'Replaces the Tagalog draft.' : 'Adds Tagalog to the English entry.'));
+    return `
+      <div class="preview-item tl" data-date="${e.entry_date}" data-status="${st}">
+        <div class="pi-date">${escapeHTML(dateLabel)}</div>
+        <div class="pi-title">${title}${summaryBadge}<span class="pi-sub">${escapeHTML(sub)}</span></div>
+        <div class="pi-status ${CLS[st]}">${LBL[st]}</div>
+      </div>`;
+  }).join('');
+
+  const issues = [];
+  for(const e of parsedPreview){
+    if(e._dup) issues.push(`${e.entry_date}: appears more than once — the last one is used`);
+    if(!e.title) issues.push(`${e.entry_date}: missing title (Pamagat)`);
+    if(!e.story) issues.push(`${e.entry_date}: missing Kuwento`);
+    if(!e.explanation) issues.push(`${e.entry_date}: missing Paliwanag`);
+    if(!e.response) issues.push(`${e.entry_date}: missing Tugon`);
+    if(!e.prayer) issues.push(`${e.entry_date}: missing Panalangin`);
+  }
+  if(issues.length){
+    issuesEl.style.display = '';
+    issuesEl.innerHTML = `<strong>⚠ ${issues.length} item(s) to check:</strong><ul>${issues.slice(0,15).map(i => `<li>${escapeHTML(i)}</li>`).join('')}${issues.length>15 ? '<li>…and '+(issues.length-15)+' more</li>' : ''}</ul>A missing section keeps the Tagalog already saved for that day (it is not blanked).`;
+  } else {
+    issuesEl.style.display = 'none';
+  }
+  saveBtn.disabled = nUpdate === 0;
+}
+
+async function bulkSaveTL(){
+  if(_bulkLang !== 'tl' || !_tlReady) return;
+  if(!parsedPreview.length || !_tlPreviewReady){ showToast('Parse & Preview first', true); return; }
+  const status = document.getElementById('tlBulkStatus').value === 'reviewed' ? 'reviewed' : 'draft';
+  const replaceReviewed = document.getElementById('tlReplaceReviewed').checked;
+  const toUpdate = parsedPreview.filter(e => _tlDayStatus(e) === 'update');
+  const nSkip = parsedPreview.filter(e => _tlDayStatus(e) === 'skip').length;
+  const nKept = parsedPreview.filter(e => _tlDayStatus(e) === 'kept').length;
+  if(!toUpdate.length){ showToast(`Nothing to update · ${nSkip} skipped (no English) · ${nKept} kept`, true); return; }
+  if(replaceReviewed){
+    const nRev = toUpdate.filter(e => (_tlRowsByDate[e.entry_date] || {}).tl_status === 'reviewed').length;
+    if(nRev && !confirm(`This will REPLACE the Tagalog on ${nRev} day${nRev===1?'':'s'} already Reviewed. Continue?`)) return;
+  }
+  const btn = document.getElementById('tlBulkSaveBtn');
+  btn.disabled = true;
+  let ok = 0, failed = 0;
+  for(const e of toUpdate){
+    const row = _tlRowsByDate[e.entry_date];
+    // TAGALOG ONLY: *_tl fields, tl_status, updated_at. Never an English column,
+    // never an insert. A blank section is left out, so it keeps what is saved.
+    const payload = { tl_status: status, updated_at: new Date().toISOString() };
+    [['title','title_tl'],['story','story_tl'],['explanation','explanation_tl'],['response','response_tl'],
+     ['prayer','prayer_tl'],['weekly_summary','weekly_summary_tl']].forEach(([src, dst]) => {
+      const v = e[src];
+      if(v != null && String(v).trim() !== '') payload[dst] = v;
+    });
+    const passage = _tlPassageToSave(e, row);
+    if(passage) payload.scripture_text_tl = passage;
+    try{
+      const {data, error} = await db.from('devotionals').update(payload).eq('id', row.id).select('id');
+      if(error) throw error;
+      if(!data || !data.length) throw new Error('no row updated (not allowed for this church?)');
+      ok++;
+    }catch(err){
+      console.error('Tagalog save failed for', e.entry_date, err);
+      failed++;
+    }
+  }
+  await loadMonth();
+  const msg = `${ok} updated · ${nSkip} skipped (no English) · ${nKept} kept` + (failed ? ` · ${failed} failed (see console)` : '');
+  showToast(msg, !!failed);
+  if(!failed){ cancelBulk(); setMode('calendar'); }
+  else { btn.disabled = false; parseBulkTL(document.getElementById('bulkText').value); }
 }
 
 // ═══════════════════════════════════════════════════════════════
