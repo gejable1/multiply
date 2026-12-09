@@ -318,6 +318,121 @@
     return _embedSessionPromise;
   }
 
+  // ═════════════════════════════════════════════════════════════
+  // SLIDING SESSION (Spec 007 — keep signed in while in use)
+  // ───────────────────────────────────────────────────────────
+  // keepSessionAlive(): installs (once per window) listeners for
+  // visibilitychange→visible, focus, pointerdown and keydown. On activity it
+  // calls auth-login action "refresh" when:
+  //   • a church JWT is present and unexpired, AND
+  //   • it was issued more than 30 min ago (expires_at − now < 23.5 h), AND
+  //   • no attempt was made in the last 10 min (throttle shared by the shell
+  //     and every embedded tool via sessionStorage — same tab, same origin).
+  // On success it renews multiply_jwt and BOTH session keys' expiresAt
+  // (and level/role when they changed), keeping the exact field shapes the
+  // gates already accept. On 401 / a network error it changes nothing: the
+  // next gate sends an expired user to login; a network blip retries on the
+  // next activity after the throttle. Never touches the four gate functions.
+  const KEEPALIVE_TRY_KEY = 'multiply_keepalive_at';
+  const KEEPALIVE_THROTTLE_MS = 10 * 60 * 1000;
+  const KEEPALIVE_MIN_AGE_MS = 30 * 60 * 1000;
+  const SESSION_WINDOW_MS = 24 * 3600 * 1000;
+  let _keepAliveInstalled = false;
+  let _keepAliveInFlight = null;
+
+  function _readJwtRecord() {
+    try {
+      const raw = sessionStorage.getItem('multiply_jwt');
+      const j = raw ? JSON.parse(raw) : null;
+      return (j && j.token) ? j : null;
+    } catch (e) { return null; }
+  }
+
+  // Apply a refresh response to the stored sessions (exported for the harness).
+  function _applyRefreshedSession(ef) {
+    if (!ef || !ef.token || !ef.expires_at || !ef.profile) return false;
+    const p = ef.profile;
+    const lvl = p.pipeline_level || 0;
+    const role = p.facilitator_role || LEVEL_NAMES[lvl] || '';
+    try {
+      const old = _readJwtRecord() || {};
+      sessionStorage.setItem('multiply_jwt', JSON.stringify({
+        token: ef.token,
+        church_id: (p.church_id != null ? p.church_id : (old.church_id || null)),
+        expires_at: ef.expires_at,
+        member_id: p.id || old.member_id || null,
+      }));
+      const ms = sessionStorage.getItem(MEMBER_SESSION_KEY);
+      if (ms) {
+        const m = JSON.parse(ms);
+        if (m && m.memberId === p.id) {
+          m.expiresAt = ef.expires_at; m.memberLevel = lvl; m.memberRole = role;
+          sessionStorage.setItem(MEMBER_SESSION_KEY, JSON.stringify(m));
+        }
+      }
+      const ls = sessionStorage.getItem(SESSION_KEY);
+      if (ls) {
+        const l = JSON.parse(ls);
+        if (l && l.leaderId === p.id) {
+          l.expiresAt = ef.expires_at; l.leaderLevel = lvl; l.leaderRole = role;
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(l));
+        }
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // One refresh attempt, honouring the rules above. Resolves to a status
+  // string: 'refreshed' | 'throttled' | 'fresh' | 'no-session' | 'expired' |
+  // 'network' | 'busy'.
+  function refreshSessionNow() {
+    if (_keepAliveInFlight) return Promise.resolve('busy');
+    const j = _readJwtRecord();
+    const exp = j ? Date.parse(j.expires_at) : NaN;
+    const now = Date.now();
+    if (!j || !(exp > now)) return Promise.resolve('no-session');
+    if (exp - now > SESSION_WINDOW_MS - KEEPALIVE_MIN_AGE_MS) return Promise.resolve('fresh');
+    let last = 0;
+    try { last = +sessionStorage.getItem(KEEPALIVE_TRY_KEY) || 0; } catch (e) {}
+    if (last && now - last < KEEPALIVE_THROTTLE_MS && now >= last) return Promise.resolve('throttled');
+    try { sessionStorage.setItem(KEEPALIVE_TRY_KEY, String(now)); } catch (e) {}
+    _keepAliveInFlight = (async function () {
+      try {
+        const res = await fetch(SB_URL + '/functions/v1/auth-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': SB_KEY, 'Authorization': 'Bearer ' + j.token },
+          body: JSON.stringify({ action: 'refresh' }),
+        });
+        if (!res.ok) return res.status === 401 ? 'expired' : 'network';
+        const data = await res.json();
+        // Only apply if the stored token is still the one we sent (no
+        // logout / re-login happened meanwhile).
+        const cur = _readJwtRecord();
+        if (!cur || cur.token !== j.token) return 'busy';
+        return _applyRefreshedSession(data) ? 'refreshed' : 'network';
+      } catch (e) {
+        return 'network';
+      } finally {
+        _keepAliveInFlight = null;
+      }
+    })();
+    return _keepAliveInFlight;
+  }
+
+  function keepSessionAlive() {
+    if (_keepAliveInstalled) return;
+    _keepAliveInstalled = true;
+    const kick = function () { try { refreshSessionNow(); } catch (e) {} };
+    try {
+      global.document.addEventListener('visibilitychange', function () {
+        if (global.document.visibilityState === 'visible') kick();
+      });
+      global.addEventListener('focus', kick);
+      global.addEventListener('pointerdown', kick, { passive: true, capture: true });
+      global.addEventListener('keydown', kick, { capture: true });
+    } catch (e) { /* no DOM → nothing to watch */ }
+  }
+
   // ───── LeaderScope ─────
   // Three views:
   //   'disciples' — m.discipler_id === LEADER.leaderId
@@ -3422,6 +3537,11 @@
     // Embed-mode session handshake (A2a — tool side; shell side in A2b)
     isEmbedMode,
     embedSessionReady,
+    // Sliding session (Spec 007): started for every page that loads this
+    // module (the shell and each tool's boot); idempotent per window.
+    keepSessionAlive,
+    refreshSessionNow,
+    _applyRefreshedSession,
     // Scoping + audit
     makeLeaderScope,
     logView,
@@ -3616,4 +3736,9 @@
     }
   };
   const EMDASH = '\u2014';
+
+  // Spec 007: every page that loads this module (the shell, MMT/MLT/MD and the
+  // admin/report pages) starts the sliding session at boot. No session → each
+  // attempt is a no-op, so public pages are unaffected.
+  try { if (global.document && global.addEventListener) keepSessionAlive(); } catch (e) {}
 })(typeof window !== 'undefined' ? window : globalThis);

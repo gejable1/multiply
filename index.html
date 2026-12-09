@@ -27,6 +27,12 @@
   unchanged). Tools suppress their own history under ?embed=1 (A2a), so the
   shell owns the back-button: opening an overlay pushes one history state;
   Back (or Home/✕) closes the overlay and returns here.
+
+  Spec 007: that history state carries the tool's address (#mmt / #mlt / #md)
+  so a reload reopens the same tool; opening a tool with an expired session
+  (or returning to the app after it expired) goes to the ONE login, full
+  screen, with next = index.html#<tool>; keepSessionAlive() renews the
+  24-hour session while the app is in use.
   ─────────────────────────────────────────────────────────────────────────
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +57,7 @@
      write. Both tags are `defer`, so they execute in document order (SDK first)
      without blocking first paint. -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="multiply_shared.js?v=16"></script>
+<script defer src="multiply_shared.js?v=17"></script>
 <style>
   :root{
     --forest:#0e3a2c; --forest-2:#1a5547; --forest-3:#2d6e5a;
@@ -181,6 +187,27 @@ const TOOLS = {
 
 let _overlayOpen = false;
 let _curFrameWin = null;
+let _level = 0;
+
+// Spec 007: each open tool has its own address (index.html#mmt / #mlt / #md),
+// so a reload (Ctrl+Shift+R, PWA relaunch) reopens the same tool.
+function _hashTool(){
+  const k = (location.hash || '').replace(/^#/, '');
+  return Object.prototype.hasOwnProperty.call(TOOLS, k) ? k : null;
+}
+// The login URL that returns here — to the given tool when there is one.
+function _loginUrlFor(key){
+  const here = location.pathname.split('/').pop() || 'index.html';
+  return 'member_login.html?next=' + encodeURIComponent(here + (key ? '#' + key : ''));
+}
+// Is the session still good for this tool? (MMT needs the member session;
+// MLT / MD need the leader session.) Uses the unchanged gate readers.
+function _sessionOkFor(key){
+  try {
+    if (key === 'mmt') return !!(MultiplyShared.getValidMemberSession() || MultiplyShared.getValidSession());
+    return !!MultiplyShared.getValidSession();
+  } catch(e){ return false; }
+}
 
 // ── Boot ──────────────────────────────────────────────────────────────
 // PERF (S60): shared.js is now DEFERRED (non-render-blocking), so boot() is
@@ -195,11 +222,10 @@ function boot(){
   const member = MultiplyShared.getValidMemberSession();
 
   if (!leader && !member){
-    // Return here after login. At the bare directory URL pathname.pop() is '',
-    // so fall back to index.html (member_login._safeNextUrl accepts a same-dir
-    // .html and brings the user back to this shell).
-    const here = location.pathname.split('/').pop() || 'index.html';
-    location.replace('member_login.html?next=' + encodeURIComponent(here));
+    // Return here after login — to the tool in the address, if any (Spec 007).
+    // At the bare directory URL pathname.pop() is '', so fall back to
+    // index.html (member_login._safeNextUrl accepts a same-dir .html + #hash).
+    location.replace(_loginUrlFor(_hashTool()));
     return;
   }
 
@@ -222,7 +248,31 @@ function boot(){
   document.getElementById('roleLine').textContent =
     role ? (role + ' · Level ' + level) : ('Level ' + level);
 
+  _level = level;
   renderToolbar(level);
+  try { MultiplyShared.keepSessionAlive(); } catch(e){}   // Spec 007 sliding session
+
+  // Spec 007: reopen the tool named in the address (a reload, or the login
+  // returning to index.html#md). Only a tool this level may open; anything
+  // else is ignored and the hash is dropped. The current entry becomes the
+  // plain home menu and the tool gets ONE entry on top of it, so Back still
+  // closes to home and a second Back leaves the site.
+  const want = _hashTool();
+  const bare = location.pathname + location.search;
+  if (want && level >= TOOLS[want].minLevel){
+    // A reload of a tool entry we pushed earlier (history.state survives a
+    // reload) already sits on top of the home entry → just reopen it. A fresh
+    // arrival (the login returning to index.html#md, a typed link) becomes
+    // home + one tool entry.
+    if (history.state && history.state.shellOverlay){
+      openOverlay(want, { noPush:true });
+    } else {
+      history.replaceState(null, '', bare);
+      openOverlay(want);
+    }
+  } else if (location.hash){
+    history.replaceState(null, '', bare);
+  }
 }
 // Deferred shared.js runs before DOMContentLoaded; if the DOM is somehow already
 // parsed by the time this inline script runs, boot immediately (shared.js will
@@ -254,20 +304,34 @@ function renderToolbar(level){
 }
 
 // ── Overlay open/close + back-button ──────────────────────────────────
-function openOverlay(key){
+// Spec 007: navigate the overlay iframe WITHOUT adding browser-history
+// entries (location.replace on the same-origin frame). Setting frame.src adds
+// a joint-history entry per open/close, so after a reload Back would step the
+// iframe instead of closing the tool. Falls back to src if replace throws.
+function _frameGo(frame, url){
+  try { frame.contentWindow.location.replace(url); }
+  catch(e){ frame.src = url; }
+}
+
+function openOverlay(key, opts){
   const t = TOOLS[key];
   if (!t) return;
+  if (_level < t.minLevel) return;
+  // Spec 007 guard: an expired session goes to the ONE login (full screen),
+  // and comes back to this tool — never a login inside the overlay.
+  if (!_sessionOkFor(key)){ location.replace(_loginUrlFor(key)); return; }
   document.getElementById('ovEn').textContent = t.en;
   document.getElementById('ovTl').textContent = t.tl;
   const frame = document.getElementById('ovFrame');
-  frame.src = t.file + '?embed=1';
+  _frameGo(frame, t.file + '?embed=1');
   _curFrameWin = null;
   frame.onload = function(){ try { _curFrameWin = frame.contentWindow; } catch(e){ _curFrameWin = null; } };
   document.getElementById('overlay').classList.add('open');
   document.getElementById('home').classList.add('hide');
   _overlayOpen = true;
   // One history entry so the browser Back closes the overlay, not the site.
-  history.pushState({ shellOverlay:true }, '');
+  // Spec 007: the entry carries the tool's address (#mmt / #mlt / #md).
+  if (!(opts && opts.noPush)) history.pushState({ shellOverlay:true }, '', '#' + key);
 }
 
 function closeOverlay(viaBack){
@@ -278,16 +342,39 @@ function closeOverlay(viaBack){
   document.getElementById('home').classList.remove('hide');
   const frame = document.getElementById('ovFrame');
   frame.onload = null;
-  frame.src = 'about:blank';                 // unload the tool
+  _frameGo(frame, 'about:blank');            // unload the tool
   // If closed via Home/✕ (not a popstate), pop our pushed state to keep the
   // history stack clean. Guarded by _overlayOpen=false so the resulting
   // popstate is a no-op.
   if (!viaBack){ try { history.back(); } catch(e){} }
 }
 
-window.addEventListener('popstate', function(){
-  if (_overlayOpen){ closeOverlay(true); }     // Back closes overlay → home
-  // At home, popstate is left to the browser (normal behavior).
+window.addEventListener('popstate', function(ev){
+  if (_overlayOpen){ closeOverlay(true); return; }     // Back closes overlay → home
+  // Forward into a tool entry (Spec 007): reopen it without pushing again.
+  const k = _hashTool();
+  if (k && ev.state && ev.state.shellOverlay && document.body.classList.contains('shell-ready')) openOverlay(k, { noPush:true });
+  // Otherwise, at home, popstate is left to the browser (normal behavior).
+});
+
+// Spec 007: a tool address typed or pasted while already on the home menu
+// changes only the #hash (no reload). Open it if this level may; otherwise
+// drop the hash. The browser already added the history entry, so no push.
+window.addEventListener('hashchange', function(){
+  if (_overlayOpen || !document.body.classList.contains('shell-ready')) return;
+  const k = _hashTool();
+  if (k && _level >= TOOLS[k].minLevel){ openOverlay(k, { noPush:true }); return; }
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+});
+
+// Spec 007: coming back to the app after a long time away — if the session
+// has run out, go to the login now (returning to the same tool) instead of
+// letting the next tap fail inside the overlay.
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState !== 'visible' || !window.MultiplyShared) return;
+  if (!document.body.classList.contains('shell-ready')) return;
+  if (MultiplyShared.getValidSession() || MultiplyShared.getValidMemberSession()) return;
+  location.replace(_loginUrlFor(_overlayOpen ? _hashTool() : null));
 });
 
 // ── Shell-side handshake: serve the session to a same-origin embedded tool ─

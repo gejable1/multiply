@@ -5,13 +5,21 @@
 // from the client and the PIN hash never leaves the server. This is what lets
 // `members` RLS lock the table from anon while login still works.
 //
-//   action:"search"  {q, min_level?}  -> name-search directory for the login
-//                                        picker. Returns id/name/role/has_pin
-//                                        ONLY - never member_pin_hash. Optional
-//                                        min_level filters BEFORE the limit (the
-//                                        leader picker passes 2).
+//   action:"churches" {}              -> Spec 007 (Pastor, Dec 9 2026: pick the
+//                                        church FIRST): the active churches'
+//                                        safe fields {name,slug,branding} for
+//                                        the login's church picker. No ids.
+//   action:"search"  {q, church_slug,  -> name-search directory for the login
+//                     min_level?}         picker, WITHIN ONE CHURCH (Spec 007:
+//                                        church_slug is REQUIRED - names are
+//                                        never listed across churches). Returns
+//                                        id/name/role/has_pin ONLY - never
+//                                        member_pin_hash - plus the church's
+//                                        {name,slug,branding} (branding
+//                                        sanitized). Optional min_level filters
+//                                        BEFORE the limit.
 //   action:"login"   {member_id,pin}  -> bcrypt-verify the PIN (service role,
-//   (default)                            bypasses RLS) + mint an 8h church JWT
+//   (default)                            bypasses RLS) + mint a 24h church JWT
 //                                        + last-login stamp + app_sessions row.
 //   action:"set_pin" {member_id,pin}  -> FIRST-login PIN claim: only when the
 //                                        member has no hash yet. bcrypt-hash,
@@ -19,6 +27,13 @@
 //   action:"change_pin" {member_id,    -> member-initiated change: a hash already
 //                     current_pin,         exists; bcrypt-verify current_pin, then
 //                     new_pin}             overwrite. No session minted.
+//   action:"refresh" {} + Authorization: Bearer <church JWT>  (Spec 007)
+//                                     -> sliding session: verify the JWT's
+//                                        signature + expiry, re-read the member
+//                                        (must exist, SAME church_id), mint a
+//                                        fresh 24h JWT with fresh claims, same
+//                                        response shape as login. Anything
+//                                        else -> 401 {error:"expired"}.
 //
 // Telemetry (S78 #322/#323): leader-ness is derived SERVER-SIDE from the
 // member's pipeline_level (>= LEADER_MIN_LEVEL), never from a client-supplied
@@ -28,12 +43,12 @@
 // field in the body is simply ignored, so old login pages keep working.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import bcrypt from "npm:bcryptjs@2.4.3";
-import { create } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
+import { create, verify } from "https://deno.land/x/djwt@v3.0.2/mod.ts";
 
 const SUPABASE_URL  = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE  = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const JWT_SECRET    = Deno.env.get("JWT_SECRET")!;
-const SESSION_HOURS = 8;
+const SESSION_HOURS = 24;   // Spec 007 (Pastor, Dec 9 2026): 24h window, renewed while in use (action "refresh")
 const LEADER_MIN_LEVEL = 2;   // pipeline_level >= 2 == LCL+ == leader (Inv #33)
 
 const cors = {
@@ -109,6 +124,32 @@ async function stampLogin(sb: any, memberId: string, isLeader: boolean, ua: stri
   try { await sb.rpc("reap_expired_sessions"); } catch { /* ignore */ }
 }
 
+// Spec 007: the church a search row belongs to - SAFE fields only. Branding is
+// sanitized here so the login page can paint it without trusting stored JSON:
+// logo_url must be https, colors must be #hex. Anything else is dropped.
+const HEX = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/;
+function safeBranding(b: any) {
+  const out: Record<string, string> = {};
+  if (!b || typeof b !== "object") return out;
+  if (typeof b.logo_url === "string" && /^https:\/\/[^\s"'<>()]+$/.test(b.logo_url) && b.logo_url.length <= 500) out.logo_url = b.logo_url;
+  if (typeof b.primary === "string" && HEX.test(b.primary)) out.primary = b.primary;
+  if (typeof b.accent === "string" && HEX.test(b.accent)) out.accent = b.accent;
+  return out;
+}
+function safeChurch(c: any) {
+  if (!c) return null;
+  return { name: c.name ?? null, slug: c.slug ?? null, branding: safeBranding(c.branding) };
+}
+
+// Spec 007 refresh: stamp the member's open app_sessions row with the new
+// expiry. Best-effort and non-fatal - a refresh never depends on telemetry.
+async function stampRefresh(sb: any, memberId: string, expiresIso: string) {
+  try {
+    await sb.from("app_sessions").update({ expires_at: expiresIso })
+      .eq("member_id", memberId).is("ended_at", null);
+  } catch { /* ignore */ }
+}
+
 const MEMBER_COLS =
   "id,name,pipeline_level,church_id,member_pin_hash,facilitator_role,is_test_member,is_external_user";
 
@@ -122,19 +163,40 @@ Deno.serve(async (req) => {
   const ua = req.headers.get("user-agent") || "";
   const sb = admin();
 
+  // -- CHURCHES (Spec 007: the login's church picker) ---------------------
+  // Active churches only, safe fields only (no ids, no settings).
+  if (action === "churches") {
+    const { data, error } = await sb.from("churches").select("name,slug,branding,status").order("name");
+    if (error) return json({ error: "churches_failed" }, 500);
+    const churches = (data || []).filter((c: any) => !c.status || c.status === "active").map(safeChurch);
+    return json({ churches });
+  }
+
   // -- SEARCH ------------------------------------------------------------
   // Anon name-search for the login picker. Safe columns only; the hash is
   // reduced to a boolean (has_pin) so the client knows enter-PIN vs set-PIN.
   // Optional min_level filters BEFORE the limit (leader picker passes 2).
   if (action === "search") {
     const q = (body.q || "").toString().trim();
-    if (q.length < 2) return json({ results: [] });
     const minLevel = Number.isFinite(+body.min_level) ? +body.min_level : 0;
+    // Spec 007 (church first): the search runs ONLY inside one church, named
+    // by its slug. No slug, or an unknown / inactive church -> no names. The
+    // response also carries that church's safe fields, so a church link
+    // (?church=<slug>) can brand the page before anyone types (a slug-only
+    // call with no q returns just {results:[], church}).
+    const slug = (body.church_slug ?? "").toString().trim().toLowerCase();
+    if (!slug) return json({ results: [], church: null, error: "church_required" });
+    const { data: ch, error: chErr } = await sb.from("churches").select("id,name,slug,branding,status").eq("slug", slug).maybeSingle();
+    if (chErr) return json({ error: "search_failed" }, 500);
+    if (!ch || (ch.status && ch.status !== "active")) return json({ results: [], church: null });
+    const slugChurch = safeChurch(ch);
+    if (q.length < 2) return json({ results: [], church: slugChurch });
     let query = sb
       .from("members")
-      .select("id,name,pipeline_level,facilitator_role,lc_group,discipler_name,member_pin_hash,is_test_member,is_external_user")
+      .select("id,name,pipeline_level,facilitator_role,lc_group,discipler_name,member_pin_hash,is_test_member,is_external_user,church_id")
       .ilike("name", "%" + q + "%");
     if (minLevel > 0) query = query.gte("pipeline_level", minLevel);
+    query = query.eq("church_id", ch.id);
     const { data, error } = await query.order("name").limit(8);
     if (error) return json({ error: "search_failed" }, 500);
     const results = (data || []).map((m: any) => ({
@@ -143,8 +205,9 @@ Deno.serve(async (req) => {
       lc_group: m.lc_group ?? null, discipler_name: m.discipler_name ?? null,
       is_test_member: !!m.is_test_member, is_external_user: !!m.is_external_user,
       has_pin: !!m.member_pin_hash,
+      church: slugChurch,
     }));
-    return json({ results });
+    return json({ results, church: slugChurch });
   }
 
   // -- SET_PIN (first-login claim) ---------------------------------------
@@ -193,6 +256,30 @@ Deno.serve(async (req) => {
     if (upErr) return json({ error: "set_failed" }, 500);
 
     return json({ ok: true });
+  }
+
+  // -- REFRESH (Spec 007: sliding session) --------------------------------
+  // The caller proves an UNEXPIRED, correctly-signed church JWT. We re-read
+  // the member (must still exist, SAME church - the church can never be
+  // changed by the client) and mint a fresh JWT with fresh claims (the level
+  // may have changed). Lifecycle status does not block, as for login.
+  if (action === "refresh") {
+    const auth = req.headers.get("authorization") || "";
+    const tok = auth.replace(/^Bearer\s+/i, "").trim();
+    if (!tok) return json({ error: "expired" }, 401);
+    let claims: any;
+    try { claims = await verify(tok, await hmacKey()); }   // signature + exp
+    catch { return json({ error: "expired" }, 401); }
+    if (!claims || typeof claims.sub !== "string" || !claims.sub) return json({ error: "expired" }, 401);
+    if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) return json({ error: "expired" }, 401);
+
+    const { data: m, error } = await sb.from("members").select(MEMBER_COLS).eq("id", claims.sub).maybeSingle();
+    if (error || !m) return json({ error: "expired" }, 401);
+    if ((m.church_id ?? null) !== (claims.church_id ?? null)) return json({ error: "expired" }, 401);
+
+    const out = await mintSession(m);
+    await stampRefresh(sb, m.id, out.expires_at);
+    return json(out);
   }
 
   // -- LOGIN (default) ---------------------------------------------------
