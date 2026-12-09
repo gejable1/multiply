@@ -41,7 +41,8 @@
 3. **`_safeNextUrl`** already allows `index.html#md`. Keep that, and add a harness case.
 4. After login, `next` returns to the shell, and the shell reopens the tool from the hash (C).
 
-### B. Stay signed in while in use (sliding session; Pastor chose this)
+### B. Stay signed in while in use (sliding session, 24-hour window; Pastor chose this, Dec 9 2026)
+0. **Session length becomes 24 hours:** `SESSION_HOURS = 24` in auth-login (login and refresh both mint 24-hour JWTs; `app_sessions.expires_at` follows).
 1. **auth-login, new action `refresh`.**
    - Body `{action:'refresh'}`, with the current church JWT as `Authorization: Bearer`.
    - Verify the signature and that it is unexpired.
@@ -52,12 +53,12 @@
    - Stamp `app_sessions.expires_at` for the member's open session, best-effort and non-fatal.
 2. **`MultiplyShared.keepSessionAlive()`** (new; names unique):
    - **When it runs:** on `visibilitychange` → visible, on `focus`, and on any `pointerdown`/`keydown`. Throttle to at most one call per 10 min.
-   - **When it refreshes:** only if the session is valid and was issued more than 30 min ago (`expiresAt − now < 7.5 h`).
+   - **When it refreshes:** only if the session is valid and was issued more than 30 min ago (`expiresAt − now < 23.5 h`).
    - **On success:** update `multiply_jwt` and **both** session keys' `expiresAt` (and level/role if changed). Keep the same field shapes.
    - **On 401:** do nothing (the next gate sends them to login). On a network error: do nothing, and retry on the next activity.
    - **Where it is called:** once from the shell AND from each tool's boot (MMT/MLT/MD and the admin pages that load shared.js).
      Embedded tools share sessionStorage with the shell (same tab, same origin), so a refresh anywhere renews everywhere.
-3. **Net effect:** while he keeps using the app, he stays signed in. After **8 hours of not using it**, the next action asks
+3. **Net effect:** while he keeps using the app, he stays signed in. After **24 hours of not using it**, the next action asks
    him to log in, then returns him to where he was.
 4. **Shell guard:**
    - Before `openOverlay(key)`, if `getValidSession()`/`getValidMemberSession()` is no longer valid → go to
@@ -108,7 +109,7 @@
 ### E. Manuals
 - **`md_manual.html` (Chapter "one front door") and `mlt_manual.html`:**
   - one login for everyone;
-  - stays signed in while you use it (asks again after 8 hours unused);
+  - stays signed in while you use it (asks again after 24 hours unused);
   - "Continue as …" and "Not you?";
   - refreshing keeps you in the same tool.
 - **`md_manual.html`:** a short pastor section, "Your church's login link", explaining `?church=<slug>` and that the login
@@ -127,7 +128,8 @@
 2. **Old links:** open `leader_login.html` directly → the main login. Open `attendance_admin.html` with no session →
    the main login → back to `attendance_admin.html` after login.
 3. **Sliding session:**
-   - Stub the clock/expiry so `expiresAt − now = 7 h`, then click → `refresh` is called once.
+   - A fresh login has `expiresAt` = login time + 24 h.
+   - Stub the clock/expiry so `expiresAt − now = 23 h`, then click → `refresh` is called once and the new `expiresAt` is now + 24 h.
    - After it: `multiply_jwt`, the leader session and the member session all have the new `expiresAt`.
    - A second click within 10 min → no call. An expired JWT → 401 → nothing breaks, and the next gate sends you to login.
 4. **refresh security:** a tampered JWT → 401. A JWT for a deleted member → 401. The church_id claim can't be changed by the client.
