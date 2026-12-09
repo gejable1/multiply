@@ -13,6 +13,10 @@ const H = 3600 * 1000;
 const CHURCHES = [
   { id: 'c-rose', name: 'Rosehill Christian Church', slug: 'rosehill', branding: { primary: '#5a2a82', accent: '#d4a017' } },
   { id: 'c-cgbc', name: 'Canlubang Grace Baptist Church', slug: 'cgbc', branding: {} },
+  // A long list (follow-up: dropdown + quick search): 28 more practice churches.
+  ...['Agape', 'Bethel', 'Cornerstone', 'Damascus Road', 'Emmanuel', 'Faith', 'Gethsemane', 'Hope', 'Immanuel', 'Jubilee', 'Kingdom Life', 'Living Water',
+    'Maranatha', 'New Life', 'Olive Grove', 'Peniel', 'Redeemer', 'Shalom', 'Trinity', 'Upper Room', 'Victory', 'Word of Grace', 'Zion', 'Calvary',
+    'Ebenezer', 'Grace Point', 'Harvest', 'Lighthouse'].map((n, i) => ({ id: 'c-x' + i, name: n + ' Practice Church', slug: 'x' + i, branding: {} })),
 ];
 const MEMBERS = [
   { id: 'T-GERRY', name: 'Gerry Practice', church_id: 'c-rose', pipeline_level: 5, has_pin: true },
@@ -88,10 +92,15 @@ function fakeEF(state, req) {
   const visible = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return !!e && !!(e.offsetWidth || e.offsetHeight) && getComputedStyle(e).visibility !== 'hidden'; }, sel).catch(() => false);
   const waitVis = async (pg, sel, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await visible(pg, sel)) return true; await pg.waitForTimeout(80); } return false; };
 
+  async function pickChurchUI(pg, church, typed) {
+    await waitVis(pg, '#churchSearch'); await pg.click('#churchSearch');
+    if (typed) await pg.fill('#churchSearch', typed);
+    await waitVis(pg, `#churchDropdown .church-opt:has-text("${church}")`); await pg.click(`#churchDropdown .church-opt:has-text("${church}")`);
+  }
   async function uiLogin(pg, { church, q, name, pin = '1234', viaContinue = false }) {
     if (viaContinue) { await waitVis(pg, '#continueBtn'); await pg.click('#continueBtn'); }
     else {
-      if (church) { await waitVis(pg, '#stepChurch .church-btn'); await pg.click(`#stepChurch .church-btn:has-text("${church}")`); }
+      if (church) { await pickChurchUI(pg, church); }
       await waitVis(pg, '#nameSearch'); await pg.fill('#nameSearch', q);
       await waitVis(pg, `.search-item:has-text("${name}")`); await pg.click(`.search-item:has-text("${name}")`);
     }
@@ -236,25 +245,35 @@ function fakeEF(state, req) {
   for (const w of [360, 390, 1280]) {
     const pg = await newPage({ width: w, height: w === 1280 ? 900 : 800 });
     await pg.goto(base + 'member_login.html?next=index.html');
-    await waitVis(pg, '#stepChurch .church-btn');
-    const neutral = await pg.evaluate(() => ({ name: document.getElementById('brandName').textContent, eyebrow: document.getElementById('brandEyebrow').textContent, mark: document.getElementById('brandMark').textContent, body: document.body.innerText, churches: [...document.querySelectorAll('.church-btn .c-name')].map(e => e.textContent) }));
+    await waitVis(pg, '#churchSearch'); await pg.waitForTimeout(300);
+    const neutral0 = await pg.evaluate(() => ({ name: document.getElementById('brandName').textContent, eyebrow: document.getElementById('brandEyebrow').textContent, mark: document.getElementById('brandMark').textContent, body: document.body.innerText, listOpen: document.getElementById('churchDropdown').classList.contains('show'), count: document.getElementById('churchCount').textContent }));
     await shot(pg, `neutral_church_picker_${w}`);
+    await pg.click('#churchSearch'); await waitVis(pg, '#churchDropdown .church-opt');
+    const neutral = Object.assign(neutral0, await pg.evaluate(() => ({ churches: [...document.querySelectorAll('#churchDropdown .c-name')].map(e => e.textContent), dropH: Math.round(document.getElementById('churchDropdown').getBoundingClientRect().height), scrollable: document.getElementById('churchDropdown').scrollHeight > document.getElementById('churchDropdown').clientHeight })));
+    await shot(pg, `church_dropdown_open_${w}`);
+    await pg.fill('#churchSearch', 'grace');
+    const filtered = await pg.evaluate(() => [...document.querySelectorAll('#churchDropdown .c-name')].map(e => e.textContent));
+    await shot(pg, `church_dropdown_search_${w}`);
+    await pg.fill('#churchSearch', 'zzz');
+    const none = await pg.evaluate(() => document.getElementById('churchDropdown').innerText.trim());
+    await pg.fill('#churchSearch', '');
     const metrics = async () => pg.evaluate(() => {
       const vis = e => !!(e.offsetWidth || e.offsetHeight) && getComputedStyle(e).visibility !== 'hidden';
-      const els = [...document.querySelectorAll('.church-btn, .search-input, .search-item, .btn-main, .link-btn, .pin-input')].filter(vis);
+      const els = [...document.querySelectorAll('.church-opt, .search-input, .search-item, .btn-main, .link-btn, .pin-input')].filter(vis);
       return { sw: document.scrollingElement.scrollWidth, vw: innerWidth, minH: els.length ? Math.min(...els.map(e => Math.round(e.getBoundingClientRect().height))) : 999,
         small: els.filter(e => e.getBoundingClientRect().height < 48).map(e => e.className + ':' + e.textContent.trim().slice(0, 15)) };
     });
+    await pg.click('#churchSearch'); await waitVis(pg, '#churchDropdown .church-opt');
     const m0 = await metrics();
-    await pg.click('.church-btn:has-text("Canlubang")'); await waitVis(pg, '#nameSearch');
+    await pickChurchUI(pg, 'Canlubang', 'canl');
     const cgbcHead = await pg.evaluate(() => ({ name: document.getElementById('brandName').textContent, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() }));
     await pg.fill('#nameSearch', 'Juan'); await waitVis(pg, '.search-item');
     const cgbcNames = await pg.evaluate(() => [...document.querySelectorAll('.search-item .si-name')].map(e => e.textContent.trim()));
     const m1 = await metrics();
     await shot(pg, `search_branded_cgbc_${w}`);
-    await pg.click('button:has-text("Change church")'); await waitVis(pg, '.church-btn');
+    await pg.click('button:has-text("Change church")'); await waitVis(pg, '#churchSearch');
     const afterChange = await pg.evaluate(() => document.getElementById('brandName').textContent);
-    await pg.click('.church-btn:has-text("Rosehill")'); await waitVis(pg, '#nameSearch');
+    await pickChurchUI(pg, 'Rosehill', 'rose');
     const roseHead = await pg.evaluate(() => ({ name: document.getElementById('brandName').textContent, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() }));
     await pg.fill('#nameSearch', 'Juan'); await waitVis(pg, '.search-item');
     const roseNames = await pg.evaluate(() => [...document.querySelectorAll('.search-item .si-name')].map(e => e.textContent.trim()));
@@ -277,8 +296,17 @@ function fakeEF(state, req) {
     await uiLogin(pg, { viaContinue: true });
     const backIn = pg.url().replace(base, '');
     await pg.click('button.signout'); await waitUrl(pg, /member_login/); await waitVis(pg, '#notYouBtn');
-    await pg.click('#notYouBtn'); await waitVis(pg, '.church-btn');
-    const forgot = await pg.evaluate(() => ({ ls: localStorage.getItem('multiply_login_remember'), name: document.getElementById('brandName').textContent, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() }));
+    await pg.click('#notYouBtn'); await waitVis(pg, '#nameSearch');
+    const forgot = await pg.evaluate(() => ({ ls: localStorage.getItem('multiply_login_remember'), name: document.getElementById('brandName').textContent, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), savedChurch: JSON.parse(localStorage.getItem('multiply_login_church') || 'null') }));
+    // a fresh page load on this phone now opens on the saved church (no Continue-as, no picker)
+    await pg.reload(); await waitVis(pg, '#nameSearch'); await pg.waitForTimeout(400);
+    const defaulted = await pg.evaluate(() => ({ name: document.getElementById('brandName').textContent, picker: !document.getElementById('stepChurch').classList.contains('hidden'), step1: !document.getElementById('step1').classList.contains('hidden') }));
+    await shot(pg, `default_saved_church_${w}`);
+    await pg.click('button:has-text("Change church")'); await waitVis(pg, '#churchSearch');
+    await pickChurchUI(pg, 'Canlubang', 'canl');
+    const switched = await pg.evaluate(() => JSON.parse(localStorage.getItem('multiply_login_church') || 'null'));
+    await pg.reload(); await waitVis(pg, '#nameSearch'); await pg.waitForTimeout(400);
+    const defaulted2 = await pg.evaluate(() => document.getElementById('brandName').textContent);
     // ?church=cgbc link
     await pg.goto(base + 'member_login.html?church=cgbc'); await waitVis(pg, '#nameSearch');
     const linkHead = await pg.evaluate(() => document.getElementById('brandName').textContent);
@@ -287,18 +315,26 @@ function fakeEF(state, req) {
     const sizes = [m0, m1, m2, m3];
     if (w === 390) {
       rec('7', 'Church first + branding: pick a church, search only its names, card re-brands; no branding → default palette; ?church=cgbc',
-        `neutral header "${neutral.name}" (mark ${neutral.mark}, eyebrow "${neutral.eyebrow}", "MEMBER TOOL" shown ${/MEMBER TOOL/i.test(neutral.body)}); churches [${neutral.churches}]; Canlubang header "${cgbcHead.name}", --brand ${cgbcHead.brand}; Canlubang "Juan" → [${cgbcNames}]; Change church → "${afterChange}"; Rosehill header "${roseHead.name}", --brand ${roseHead.brand}, --accent ${roseHead.accent}; Rosehill "Juan" → [${roseNames}]; ?church=cgbc header "${linkHead}", "Juan" → [${linkNames}]`,
-        neutral.name === 'MULTIPLY' && neutral.mark === 'M' && !/MEMBER TOOL/i.test(neutral.body) && neutral.churches.length === 2 && cgbcHead.name === 'Canlubang Grace Baptist Church' && cgbcHead.brand === '#0e3a2c'
+        `neutral header "${neutral.name}" (mark ${neutral.mark}, eyebrow "${neutral.eyebrow}", "MEMBER TOOL" shown ${/MEMBER TOOL/i.test(neutral.body)}); churches ${neutral.churches.length}; Canlubang header "${cgbcHead.name}", --brand ${cgbcHead.brand}; Canlubang "Juan" → [${cgbcNames}]; Change church → "${afterChange}"; Rosehill header "${roseHead.name}", --brand ${roseHead.brand}, --accent ${roseHead.accent}; Rosehill "Juan" → [${roseNames}]; ?church=cgbc header "${linkHead}", "Juan" → [${linkNames}]`,
+        neutral.name === 'MULTIPLY' && neutral.mark === 'M' && !/MEMBER TOOL/i.test(neutral.body) && neutral.churches.length === 30 && cgbcHead.name === 'Canlubang Grace Baptist Church' && cgbcHead.brand === '#0e3a2c'
         && cgbcNames.length === 1 && /Juan Canlubang/.test(cgbcNames[0]) && afterChange === 'MULTIPLY' && roseHead.name === 'Rosehill Christian Church' && roseHead.brand === '#5a2a82' && roseHead.accent === '#d4a017'
         && roseNames.length === 1 && /Juan Rosehill/.test(roseNames[0]) && linkHead === 'Canlubang Grace Baptist Church' && linkNames.length === 1 && /Juan Canlubang/.test(linkNames[0]));
-      rec('8', 'Continue as: remembered, church-branded → PIN → in; Not you? → neutral, forgotten; localStorage holds no token or PIN',
-        `localStorage keys [${Object.keys(ls)}] = ${ls.multiply_login_remember}; token in localStorage ${lsAll.includes(jwt.token)}; PIN in localStorage ${/1234/.test(lsAll)}; after sign-out: "${cont.btn}" on "${cont.name}" (--brand ${cont.brand}); PIN → ${backIn}; Not you? → remember ${forgot.ls}, header "${forgot.name}", --brand ${forgot.brand}; PIN numeric keypad ${pinAttrs.im}, autofocus ${pinAttrs.focused}, box ${pinAttrs.box}px`,
-        JSON.parse(ls.multiply_login_remember).memberId === 'T-GERRY' && Object.keys(JSON.parse(ls.multiply_login_remember)).sort().join() === 'church,memberId,name' && !lsAll.includes(jwt.token) && !/1234/.test(lsAll)
-        && cont.btn === 'Continue as Gerry' && cont.name === 'Rosehill Christian Church' && cont.brand === '#5a2a82' && backIn === 'index.html' && forgot.ls === null && forgot.name === 'MULTIPLY' && forgot.brand === '#0e3a2c'
+      rec('12', 'Church dropdown with quick search (30 churches): closed until tapped, scrolls, filters as you type, "no match" message',
+        `before tapping: list open ${neutral0.listOpen}, "${neutral0.count}"; tapped: ${neutral.churches.length} churches, dropdown ${neutral.dropH}px tall, scrolls ${neutral.scrollable}; typed "grace" → [${filtered}]; "zzz" → "${none}"`,
+        !neutral0.listOpen && neutral0.count === '30 churches use MULTIPLY.' && neutral.churches.length === 30 && neutral.scrollable && neutral.dropH <= 380
+        && filtered.length === 3 && filtered.every(n => /grace/i.test(n)) && none === 'No church matches that name.');
+      rec('13', 'The phone remembers the church: the next login opens on it; Change church → the new one becomes the default',
+        `saved after login ${JSON.stringify(forgot.savedChurch && forgot.savedChurch.slug)} (keys ${forgot.savedChurch && Object.keys(forgot.savedChurch)}); Not you? → name step on "${forgot.name}"; reload → "${defaulted.name}", picker shown ${defaulted.picker}, name step ${defaulted.step1}; Change church → Canlubang saved "${switched && switched.slug}"; reload → "${defaulted2}"`,
+        forgot.savedChurch && forgot.savedChurch.slug === 'rosehill' && Object.keys(forgot.savedChurch).sort().join() === 'branding,name,slug' && forgot.name === 'Rosehill Christian Church'
+        && defaulted.name === 'Rosehill Christian Church' && !defaulted.picker && defaulted.step1 && switched && switched.slug === 'cgbc' && defaulted2 === 'Canlubang Grace Baptist Church');
+      rec('8', 'Continue as: remembered, church-branded → PIN → in; Not you? → forgets the person (church stays the default); localStorage holds no token or PIN',
+        `localStorage keys [${Object.keys(ls)}] = ${ls.multiply_login_remember}; token in localStorage ${lsAll.includes(jwt.token)}; PIN in localStorage ${/1234/.test(lsAll)}; after sign-out: "${cont.btn}" on "${cont.name}" (--brand ${cont.brand}); PIN → ${backIn}; Not you? → remember ${forgot.ls}, header "${forgot.name}"; PIN numeric keypad ${pinAttrs.im}, autofocus ${pinAttrs.focused}, box ${pinAttrs.box}px`,
+        Object.keys(ls).sort().join() === 'multiply_login_church,multiply_login_remember' && JSON.parse(ls.multiply_login_remember).memberId === 'T-GERRY' && Object.keys(JSON.parse(ls.multiply_login_remember)).sort().join() === 'church,memberId,name' && !lsAll.includes(jwt.token) && !/1234/.test(lsAll)
+        && cont.btn === 'Continue as Gerry' && cont.name === 'Rosehill Christian Church' && cont.brand === '#5a2a82' && backIn === 'index.html' && forgot.ls === null && forgot.name === 'Rosehill Christian Church'
         && pinAttrs.im === 'numeric' && pinAttrs.focused && pinAttrs.box >= 48);
     }
     rec('10-' + w, `${w}px: no sideways scroll, every tap target ≥ 48 px (picker, search, PIN, Continue as)`,
-      sizes.map((m, i) => `${['picker', 'search', 'pin', 'continue'][i]} sw ${m.sw}/${m.vw} min ${m.minH}px${m.small.length ? ' small ' + m.small.join('|') : ''}`).join('; '),
+      sizes.map((m, i) => `${['church dropdown', 'search', 'pin', 'continue'][i]} sw ${m.sw}/${m.vw} min ${m.minH}px${m.small.length ? ' small ' + m.small.join('|') : ''}`).join('; '),
       sizes.every(m => m.sw <= m.vw && m.minH >= 48));
     await pg.context().close();
   }
@@ -317,7 +353,7 @@ function fakeEF(state, req) {
 
   // ---------- extra: first-time PIN set-up still works ----------
   { const pg = await newPage(); await pg.goto(base + 'member_login.html');
-    await pg.click('.church-btn:has-text("Canlubang")'); await pg.fill('#nameSearch', 'Newbie'); await waitVis(pg, '.search-item'); await pg.click('.search-item');
+    await pickChurchUI(pg, 'Canlubang'); await pg.fill('#nameSearch', 'Newbie'); await waitVis(pg, '.search-item'); await pg.click('.search-item');
     await waitVis(pg, '#pinNew'); await pg.focus('#pinInput'); await pg.keyboard.type('4321');
     await waitVis(pg, '#pinInputC'); await pg.waitForTimeout(150); await pg.focus('#pinInputC'); await pg.keyboard.type('4321');
     const ok = await waitUrl(pg, /member_tool\.html/);
