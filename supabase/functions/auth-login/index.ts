@@ -5,15 +5,19 @@
 // from the client and the PIN hash never leaves the server. This is what lets
 // `members` RLS lock the table from anon while login still works.
 //
-//   action:"search"  {q, min_level?,   -> name-search directory for the login
-//                     church_slug?}       picker. Returns id/name/role/has_pin
-//                                        ONLY - never member_pin_hash - plus the
-//                                        member's church {name,slug,branding}
-//                                        (Spec 007; safe fields, branding
+//   action:"churches" {}              -> Spec 007 (Pastor, Dec 9 2026: pick the
+//                                        church FIRST): the active churches'
+//                                        safe fields {name,slug,branding} for
+//                                        the login's church picker. No ids.
+//   action:"search"  {q, church_slug,  -> name-search directory for the login
+//                     min_level?}         picker, WITHIN ONE CHURCH (Spec 007:
+//                                        church_slug is REQUIRED - names are
+//                                        never listed across churches). Returns
+//                                        id/name/role/has_pin ONLY - never
+//                                        member_pin_hash - plus the church's
+//                                        {name,slug,branding} (branding
 //                                        sanitized). Optional min_level filters
-//                                        BEFORE the limit; optional church_slug
-//                                        limits the search to that church (the
-//                                        per-church login link ?church=<slug>).
+//                                        BEFORE the limit.
 //   action:"login"   {member_id,pin}  -> bcrypt-verify the PIN (service role,
 //   (default)                            bypasses RLS) + mint a 24h church JWT
 //                                        + last-login stamp + app_sessions row.
@@ -159,6 +163,15 @@ Deno.serve(async (req) => {
   const ua = req.headers.get("user-agent") || "";
   const sb = admin();
 
+  // -- CHURCHES (Spec 007: the login's church picker) ---------------------
+  // Active churches only, safe fields only (no ids, no settings).
+  if (action === "churches") {
+    const { data, error } = await sb.from("churches").select("name,slug,branding,status").order("name");
+    if (error) return json({ error: "churches_failed" }, 500);
+    const churches = (data || []).filter((c: any) => !c.status || c.status === "active").map(safeChurch);
+    return json({ churches });
+  }
+
   // -- SEARCH ------------------------------------------------------------
   // Anon name-search for the login picker. Safe columns only; the hash is
   // reduced to a boolean (has_pin) so the client knows enter-PIN vs set-PIN.
@@ -166,47 +179,35 @@ Deno.serve(async (req) => {
   if (action === "search") {
     const q = (body.q || "").toString().trim();
     const minLevel = Number.isFinite(+body.min_level) ? +body.min_level : 0;
-    // Spec 007: optional per-church login link. An unknown slug returns no
-    // results (never falls back to every church). The response also carries
-    // that church's safe fields so the page can brand itself before anyone
-    // types (a slug-only call with no q returns just {results:[], church}).
+    // Spec 007 (church first): the search runs ONLY inside one church, named
+    // by its slug. No slug, or an unknown / inactive church -> no names. The
+    // response also carries that church's safe fields, so a church link
+    // (?church=<slug>) can brand the page before anyone types (a slug-only
+    // call with no q returns just {results:[], church}).
     const slug = (body.church_slug ?? "").toString().trim().toLowerCase();
-    let slugChurchId: string | null = null;
-    let slugChurch: any = null;
-    if (slug) {
-      const { data: ch, error: chErr } = await sb.from("churches").select("id,name,slug,branding").eq("slug", slug).maybeSingle();
-      if (chErr) return json({ error: "search_failed" }, 500);
-      if (!ch) return json({ results: [], church: null });
-      slugChurchId = ch.id;
-      slugChurch = safeChurch(ch);
-    }
-    if (q.length < 2) return json(slug ? { results: [], church: slugChurch } : { results: [] });
+    if (!slug) return json({ results: [], church: null, error: "church_required" });
+    const { data: ch, error: chErr } = await sb.from("churches").select("id,name,slug,branding,status").eq("slug", slug).maybeSingle();
+    if (chErr) return json({ error: "search_failed" }, 500);
+    if (!ch || (ch.status && ch.status !== "active")) return json({ results: [], church: null });
+    const slugChurch = safeChurch(ch);
+    if (q.length < 2) return json({ results: [], church: slugChurch });
     let query = sb
       .from("members")
       .select("id,name,pipeline_level,facilitator_role,lc_group,discipler_name,member_pin_hash,is_test_member,is_external_user,church_id")
       .ilike("name", "%" + q + "%");
     if (minLevel > 0) query = query.gte("pipeline_level", minLevel);
-    if (slugChurchId) query = query.eq("church_id", slugChurchId);
+    query = query.eq("church_id", ch.id);
     const { data, error } = await query.order("name").limit(8);
     if (error) return json({ error: "search_failed" }, 500);
-    // Spec 007: label each row with its church (one lookup for the page).
-    const churchIds = [...new Set((data || []).map((m: any) => m.church_id).filter(Boolean))];
-    const churchById: Record<string, any> = {};
-    if (churchIds.length) {
-      try {
-        const { data: chs } = await sb.from("churches").select("id,name,slug,branding").in("id", churchIds);
-        (chs || []).forEach((c: any) => { churchById[c.id] = c; });
-      } catch { /* labels are optional - search still works */ }
-    }
     const results = (data || []).map((m: any) => ({
       id: m.id, name: m.name, pipeline_level: m.pipeline_level ?? 0,
       facilitator_role: m.facilitator_role ?? null,
       lc_group: m.lc_group ?? null, discipler_name: m.discipler_name ?? null,
       is_test_member: !!m.is_test_member, is_external_user: !!m.is_external_user,
       has_pin: !!m.member_pin_hash,
-      church: safeChurch(churchById[m.church_id]),
+      church: slugChurch,
     }));
-    return json(slug ? { results, church: slugChurch } : { results });
+    return json({ results, church: slugChurch });
   }
 
   // -- SET_PIN (first-login claim) ---------------------------------------

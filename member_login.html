@@ -3,248 +3,258 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="MULTIPLY Member Tool - sign in to your daily devotional, prayer, LC celebrations and discipleship journey.">
-<title>MULTIPLY — Member Login</title>
+<meta name="description" content="MULTIPLY - sign in to your church's discipleship app: daily devotional, prayer, LC and your growth journey.">
+<title>MULTIPLY — Sign in</title>
 <meta name="theme-color" content="#0e3a2c">
 <link rel="apple-touch-icon" href="icon_member_192.png">
-<!-- Non-blocking font load — see notes in member_tool.html. Critical on
-     login since members hit this first; if Google Fonts hangs here, they
-     never even reach the app. -->
+<!-- Non-blocking font load — login is the first page anyone hits; if Google
+     Fonts hangs, the page must still paint in the system fallback. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style"
       href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap"
       onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap"></noscript>
+<script>
+// Spec 007: never show a login INSIDE the shell's tool overlay. If this page is
+// framed by a same-origin parent, move the TOP window here instead, with next =
+// the shell + the tool that was open (index.html#mmt / #mlt / #md).
+(function(){
+  try{
+    if(window.top === window) return;
+    var top = window.top;
+    if(top.location.origin !== location.origin) return;
+    var h = (top.location.hash || '').replace(/^#/, '');
+    var next = ({mmt:1, mlt:1, md:1})[h] ? 'index.html#' + h : 'index.html';
+    top.location.replace('member_login.html?next=' + encodeURIComponent(next));
+  }catch(e){ /* cross-origin parent: stay put */ }
+})();
+</script>
 <style>
 :root{
-  --forest:#0e3a2c; --forest-2:#1a5547; --forest-3:#2d6e5a;
-  --forest-bg:#e6efea; --forest-deep:#072018;
-  --gold:#b8882a; --gold-bright:#d4af37; --gold-bg:#f5e8c4;
+  /* Default MULTIPLY palette. A church's branding (primary / accent) may
+     override --brand / --accent after the church is known. */
+  --brand:#0e3a2c; --brand-2:#1a5547; --brand-soft:#e6efea;
+  --accent:#b8882a; --accent-soft:#f5e8c4;
+  --forest-deep:#072018;
   --cream:#f5f0e6; --paper:#fbf7ef;
   --ink:#1c1810; --ink-soft:#3d342a; --muted:#6b5f4f; --lighter:#9b8e7e;
   --line:#e2d8c6; --red:#b03a2e; --red-bg:#fdecea;
-  --leaf:#34d399;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
-html,body{height:100%;}
+html,body{min-height:100%;}
 body{
   font-family:'DM Sans',sans-serif;
   background:
-    radial-gradient(ellipse at top left, rgba(45,110,90,.4) 0%, transparent 50%),
+    radial-gradient(ellipse at top left, rgba(255,255,255,.10) 0%, transparent 50%),
     radial-gradient(ellipse at bottom right, rgba(184,136,42,.15) 0%, transparent 50%),
-    linear-gradient(135deg, #0e3a2c 0%, #072018 100%);
-  color:var(--ink); display:flex; align-items:center; justify-content:center; padding:1rem;
+    linear-gradient(135deg, var(--brand) 0%, var(--forest-deep) 100%);
+  background-attachment:fixed;
+  color:var(--ink); display:flex; align-items:center; justify-content:center;
+  padding:16px; min-height:100vh;
   -webkit-font-smoothing:antialiased;
 }
 .login-card{
-  background:var(--paper);
-  border-radius:18px;
+  background:var(--paper); border-radius:20px;
   box-shadow:0 30px 80px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.04);
-  width:100%; max-width:420px;
-  padding:2.25rem 1.75rem 2rem;
-  text-align:center;
-  position:relative;
-  overflow:hidden;
+  width:100%; max-width:440px; padding:28px 20px 22px; text-align:center;
 }
-.login-card::before{
-  content:'✦';
-  position:absolute; top:18px; right:22px;
-  font-size:18px; color:var(--gold); opacity:.5;
-}
-.brand{
-  font-family:'Fraunces',serif; font-size:2rem; font-weight:700;
-  color:var(--forest); letter-spacing:.02em; line-height:1;
-}
-.brand-sub{
-  font-size:11px; color:#8a6418; letter-spacing:.25em; text-transform:uppercase;  /* S102: AA contrast on paper */
-  margin-top:.45rem; font-weight:700;
-}
-.brand-tagline{
-  font-family:'Caveat',cursive; font-weight:600;
-  font-size:18px; color:var(--forest-2); margin-top:.4rem;
-}
-.divider{height:1px; background:var(--line); margin:1.5rem 0 1.25rem;}
 
-.step-title{
-  font-family:'Fraunces',serif; font-size:1.25rem; color:var(--ink);
-  margin-bottom:.4rem; font-weight:600;
+/* ── Brand header (neutral MULTIPLY, or the church once known) ── */
+.mark{
+  width:64px; height:64px; margin:0 auto 10px; border-radius:18px;
+  display:grid; place-items:center; overflow:hidden;
+  font-family:'Fraunces',serif; font-weight:700; font-size:32px; color:var(--accent);
+  background:var(--brand-soft); border:1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.step-sub{font-size:13px; color:var(--muted); margin-bottom:1.25rem; line-height:1.55;}
+.mark img{width:100%; height:100%; object-fit:contain; background:#fff;}
+.eyebrow{font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:#8a6418; font-weight:700; min-height:14px;}
+.brand-name{
+  font-family:'Fraunces',serif; font-size:1.75rem; font-weight:700; line-height:1.15;
+  color:var(--brand); margin-top:4px; overflow-wrap:anywhere;
+}
+.brand-tag{font-family:'Caveat',cursive; font-weight:600; font-size:20px; color:var(--brand-2); margin-top:4px;}
+.divider{height:1px; background:var(--line); margin:18px 0 16px;}
 
-/* search box */
+.step-title{font-family:'Fraunces',serif; font-size:1.3rem; color:var(--ink); margin-bottom:6px; font-weight:600;}
+.step-sub{font-size:14px; color:var(--muted); margin-bottom:16px; line-height:1.55;}
+
+/* ── Church picker ── */
+.church-list{display:flex; flex-direction:column; gap:10px; text-align:left;}
+.church-btn{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:56px;
+  padding:10px 14px; border:1.5px solid var(--line); border-radius:12px; background:#fff;
+  font-family:inherit; font-size:15.5px; font-weight:600; color:var(--ink); cursor:pointer; text-align:left;
+}
+.church-btn:hover,.church-btn:focus-visible{border-color:var(--brand); background:var(--brand-soft); outline:none;}
+.church-btn .c-mark{
+  flex:0 0 38px; height:38px; border-radius:10px; display:grid; place-items:center; overflow:hidden;
+  font-family:'Fraunces',serif; font-weight:700; color:#fff; background:var(--brand);
+}
+.church-btn .c-mark img{width:100%; height:100%; object-fit:contain; background:#fff;}
+.church-btn .c-name{flex:1; min-width:0; overflow-wrap:anywhere;}
+.church-btn .c-arw{color:var(--accent); font-size:20px;}
+
+/* ── Name search ── */
 .search-wrap{position:relative; text-align:left;}
 .search-input{
-  width:100%; padding:13px 14px; font-family:inherit; font-size:14.5px;
-  border:1.5px solid var(--line); border-radius:10px; background:#fff; color:var(--ink);
-  outline:none; transition:border-color .15s;
+  width:100%; min-height:52px; padding:12px 14px; font-family:inherit; font-size:16px;
+  border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); outline:none;
 }
-.search-input:focus{border-color:var(--forest);}
+.search-input:focus{border-color:var(--brand);}
 .search-dropdown{
-  position:absolute; top:calc(100% + 4px); left:0; right:0;
-  background:#fff; border:1.5px solid var(--line); border-radius:10px;
-  max-height:240px; overflow-y:auto; z-index:10; display:none;
-  box-shadow:0 12px 30px rgba(0,0,0,.12);
+  margin-top:8px; background:#fff; border:1.5px solid var(--line); border-radius:12px;
+  max-height:320px; overflow-y:auto; display:none; box-shadow:0 12px 30px rgba(0,0,0,.10);
 }
 .search-dropdown.show{display:block;}
 .search-item{
-  padding:.7rem .9rem; font-size:13.5px; color:var(--ink); cursor:pointer;
-  border-bottom:1px solid var(--line); transition:background .12s; text-align:left;
+  display:block; width:100%; min-height:52px; padding:10px 14px; border:none; border-bottom:1px solid var(--line);
+  background:none; font-family:inherit; font-size:15px; color:var(--ink); cursor:pointer; text-align:left;
 }
 .search-item:last-child{border-bottom:none;}
-.search-item:hover{background:var(--forest-bg);}
+.search-item:hover,.search-item:focus-visible{background:var(--brand-soft); outline:none;}
 .search-item .si-name{font-weight:600;}
-.search-item .si-meta{font-size:11.5px; color:var(--muted); margin-top:1px;}
-.search-empty{padding:1rem; text-align:center; color:var(--muted); font-size:12.5px; font-style:italic;}
+.search-item .si-meta{font-size:12.5px; color:var(--muted); margin-top:2px;}
+.search-empty{padding:14px; text-align:center; color:var(--muted); font-size:13.5px; font-style:italic; line-height:1.5;}
+.badge{font-size:10px; font-weight:700; padding:1px 7px; border-radius:99px; margin-left:4px; letter-spacing:.04em; vertical-align:middle;}
+.badge.test{background:#fde2d3; color:#9a3412;}
+.badge.guest{background:rgba(74,144,226,.16); color:#2c5d96; border:1px solid rgba(74,144,226,.35);}
 
-/* selected member card */
+/* ── Buttons / links ── */
+.btn-main{
+  display:block; width:100%; min-height:56px; border:none; border-radius:14px; cursor:pointer;
+  background:var(--brand); color:#fff; font-family:inherit; font-size:17px; font-weight:700;
+}
+.btn-main:hover{filter:brightness(1.08);}
+.link-btn{
+  display:inline-flex; align-items:center; justify-content:center; min-height:48px; padding:0 12px;
+  background:none; border:none; color:var(--brand); font-family:inherit; font-size:14px; font-weight:600;
+  text-decoration:underline; cursor:pointer;
+}
+
+/* ── Selected member card ── */
 .member-card{
-  background:var(--forest-bg);
-  border:1.5px solid rgba(14,58,44,.25);
-  border-radius:11px;
-  padding:.9rem 1rem;
-  display:flex; align-items:center; gap:14px;
-  text-align:left; margin-bottom:1.25rem;
+  background:var(--brand-soft); border:1.5px solid color-mix(in srgb, var(--brand) 25%, transparent);
+  border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:12px; text-align:left; margin-bottom:14px;
 }
 .m-av{
-  width:46px; height:46px; border-radius:50%;
-  background:linear-gradient(135deg, var(--forest-2), var(--forest));
-  color:#fff; font-weight:700; font-size:15px;
-  font-family:'Fraunces',serif;
-  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  flex:0 0 46px; height:46px; border-radius:50%; background:var(--brand); color:#fff;
+  font-weight:700; font-size:15px; font-family:'Fraunces',serif; display:grid; place-items:center;
 }
-.m-name{font-size:14.5px; font-weight:600; color:var(--ink);}
-.m-role{
-  font-size:10.5px; letter-spacing:.12em; text-transform:uppercase;
-  color:var(--forest); font-weight:700; margin-top:1px;
-}
-.m-lc{font-size:11.5px; color:var(--muted); margin-top:1px;}
-.change-member{
-  background:transparent; border:none; color:var(--forest); font-size:11px;
-  font-family:inherit; cursor:pointer; text-decoration:underline; padding:0; margin-left:auto;
-}
+.m-name{font-size:15.5px; font-weight:700; color:var(--ink); overflow-wrap:anywhere;}
+.m-role{font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--brand); font-weight:700; margin-top:2px;}
+.member-card .link-btn{margin-left:auto; font-size:13px; padding:0 6px;}
 
-/* PIN dots */
-.pin-dots{display:flex; justify-content:center; gap:14px; margin:1rem 0 1.25rem;}
-.pin-dot{width:14px; height:14px; border-radius:50%; background:var(--line); transition:all .15s;}
-.pin-dot.filled{background:var(--forest); transform:scale(1.15);}
-
-/* Numpad */
-.pin-keypad{display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-bottom:.75rem;}
-.pin-key{
-  font-family:inherit; font-size:18px; font-weight:600; padding:14px 0;
-  background:var(--cream); border:1.5px solid var(--line); border-radius:10px;
-  color:var(--ink); cursor:pointer; transition:all .12s;
+/* ── PIN boxes (one real numeric input under four big boxes) ── */
+.pin-wrap{position:relative; width:max-content; margin:6px auto 12px;}
+.pin-boxes{display:flex; gap:12px;}
+.pin-box{
+  width:60px; height:64px; border-radius:14px; border:2px solid var(--line); background:#fff;
+  display:grid; place-items:center; font-size:30px; color:var(--brand); font-weight:700;
 }
-.pin-key:hover{background:var(--forest-bg); border-color:var(--forest);}
-.pin-key:active{transform:scale(.95);}
-.pin-key.del{font-size:15px; color:var(--muted);}
+.pin-box.filled{border-color:var(--brand);}
+.pin-wrap.focus .pin-box.next{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);}
+.pin-input{
+  position:absolute; inset:0; width:100%; height:100%; opacity:0; border:none; font-size:16px;
+  caret-color:transparent; color:transparent; background:transparent; cursor:pointer;
+}
+.pin-hint{font-size:12.5px; color:var(--muted); margin-bottom:4px;}
 
-/* misc */
 .error-msg{
-  font-size:12.5px; color:var(--red); background:var(--red-bg); border:1px solid #f5c6c2;
-  padding:.6rem .85rem; border-radius:8px; margin-top:.75rem; display:none;
+  font-size:13.5px; color:var(--red); background:var(--red-bg); border:1px solid #f5c6c2;
+  padding:10px 12px; border-radius:10px; margin-top:12px; display:none; text-align:left; line-height:1.5;
 }
 .error-msg.show{display:block;}
 .info-msg{
-  font-size:12.5px; color:var(--forest-deep); background:var(--forest-bg);
-  border:1px solid rgba(14,58,44,.18); padding:.7rem .85rem; border-radius:8px;
-  margin:.75rem 0; line-height:1.55; text-align:left;
+  font-size:13px; color:var(--forest-deep); background:var(--brand-soft);
+  border:1px solid color-mix(in srgb, var(--brand) 18%, transparent); padding:10px 12px; border-radius:10px;
+  margin:0 0 12px; line-height:1.55; text-align:left;
 }
-.footer-note{
-  font-size:11px; color:var(--muted); margin-top:1.5rem; line-height:1.55;
-}
-
+.footer-note{font-size:12px; color:var(--muted); margin-top:20px; line-height:1.55;}
 .hidden{display:none !important;}
-
-/* loading */
-.loading-bar{
-  height:3px; background:var(--cream); border-radius:2px; overflow:hidden;
-  margin:.75rem 0; display:none;
-}
+.loading-bar{height:3px; background:var(--cream); border-radius:2px; overflow:hidden; margin:12px 0 0; display:none;}
 .loading-bar.show{display:block;}
-.loading-fill{
-  height:100%; background:var(--forest); width:30%;
-  animation:loadbar 1s ease-in-out infinite;
-}
-@keyframes loadbar{
-  0%{margin-left:-30%;} 100%{margin-left:100%;}
-}
+.loading-fill{height:100%; background:var(--brand); width:30%; animation:loadbar 1s ease-in-out infinite;}
+@keyframes loadbar{0%{margin-left:-30%;} 100%{margin-left:100%;}}
 </style>
 </head>
 <body>
 
-<main class="login-card">
-  <div class="brand">MULTIPLY</div>
-  <div class="brand-sub">Member Tool</div>
-  <div class="brand-tagline">Welcome home, kapatid ✦</div>
+<main class="login-card" id="card">
+  <div class="mark" id="brandMark" aria-hidden="true">M</div>
+  <div class="eyebrow" id="brandEyebrow"></div>
+  <div class="brand-name" id="brandName">MULTIPLY</div>
+  <div class="brand-tag" id="brandTag">Welcome, kapatid ✦</div>
   <div class="divider"></div>
 
-  <!-- ─────────── STEP 1: Find your name ─────────── -->
-  <div id="step1">
-    <div class="step-title">Hi! What's your name?</div>
-    <div class="step-sub">Type your name to begin. Every member of the church has access here.</div>
+  <!-- ─────────── STEP 0: pick your church (Spec 007: church FIRST) ─────────── -->
+  <section id="stepChurch" class="hidden">
+    <div class="step-title">Choose your church</div>
+    <div class="step-sub">Piliin ang iyong simbahan.</div>
+    <input type="text" id="churchFilter" class="search-input hidden" placeholder="Search churches…" autocomplete="off" style="margin-bottom:10px">
+    <div class="church-list" id="churchList"></div>
+    <div class="loading-bar" id="loadBar0"><div class="loading-fill"></div></div>
+    <div class="error-msg" id="err0"></div>
+  </section>
+
+  <!-- ─────────── Continue as … (remembered on this phone) ─────────── -->
+  <section id="stepContinue" class="hidden">
+    <div class="step-title">Welcome back!</div>
+    <div class="step-sub">Maligayang pagbabalik.</div>
+    <button type="button" class="btn-main" id="continueBtn" onclick="continueAs()">Continue as …</button>
+    <div><button type="button" class="link-btn" id="notYouBtn" onclick="forgetMe()">Not you? Use another name</button></div>
+    <div class="loading-bar" id="loadBarC"><div class="loading-fill"></div></div>
+    <div class="error-msg" id="errC"></div>
+  </section>
+
+  <!-- ─────────── STEP 1: find your name ─────────── -->
+  <section id="step1" class="hidden">
+    <div class="step-title">Type your name to begin.</div>
+    <div class="step-sub">I-type ang iyong pangalan.</div>
     <div class="search-wrap">
-      <input type="text" id="nameSearch" class="search-input" placeholder="Type your name..." autocomplete="off" spellcheck="false">
-      <div class="search-dropdown" id="searchDropdown"></div>
+      <input type="text" id="nameSearch" class="search-input" placeholder="Your name…" autocomplete="off" spellcheck="false" aria-label="Your name">
+      <div class="search-dropdown" id="searchDropdown" role="listbox"></div>
     </div>
     <div class="loading-bar" id="loadBar1"><div class="loading-fill"></div></div>
     <div class="error-msg" id="err1"></div>
-  </div>
+    <div id="changeChurchRow"><button type="button" class="link-btn" onclick="changeChurch()">Not your church? Change church</button></div>
+  </section>
 
-  <!-- ─────────── STEP 2: Set or enter PIN ─────────── -->
-  <div id="step2" class="hidden">
+  <!-- ─────────── STEP 2: enter (or set) your PIN ─────────── -->
+  <section id="step2" class="hidden">
     <div class="member-card">
       <div class="m-av" id="mAv">?</div>
       <div style="flex:1;min-width:0">
         <div class="m-name" id="mName"></div>
         <div class="m-role" id="mRole"></div>
-        <div class="m-lc" id="mLc"></div>
       </div>
-      <button class="change-member" onclick="goBack()">Not me</button>
+      <button type="button" class="link-btn" onclick="goBack()">Not me</button>
     </div>
 
     <div id="pinExisting" class="hidden">
       <div class="step-title">Enter your PIN</div>
       <div class="step-sub">The 4-digit PIN you set up before.</div>
     </div>
-
     <div id="pinNew" class="hidden">
       <div class="step-title">Set up your PIN</div>
       <div class="step-sub">First time logging in. Pick a 4-digit PIN you'll remember.</div>
-      <div class="info-msg">
-        <strong>📌 Tip:</strong> Don't share this PIN. It opens up your personal devotional, prayer requests, and assessments — your own little growth dashboard, kapatid.
+      <div class="info-msg"><strong>📌 Tip:</strong> Don't share this PIN. It opens your personal devotional, prayer requests and assessments, kapatid.</div>
+    </div>
+
+    <div class="pin-wrap" id="pinWrap">
+      <div class="pin-boxes" aria-hidden="true">
+        <div class="pin-box"></div><div class="pin-box"></div><div class="pin-box"></div><div class="pin-box"></div>
       </div>
+      <input type="text" id="pinInput" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+             autocomplete="off" aria-label="4-digit PIN">
     </div>
-
-    <div class="pin-dots">
-      <div class="pin-dot" id="pd1"></div>
-      <div class="pin-dot" id="pd2"></div>
-      <div class="pin-dot" id="pd3"></div>
-      <div class="pin-dot" id="pd4"></div>
-    </div>
-
-    <div class="pin-keypad">
-      <button class="pin-key" onclick="pinKey('1')">1</button>
-      <button class="pin-key" onclick="pinKey('2')">2</button>
-      <button class="pin-key" onclick="pinKey('3')">3</button>
-      <button class="pin-key" onclick="pinKey('4')">4</button>
-      <button class="pin-key" onclick="pinKey('5')">5</button>
-      <button class="pin-key" onclick="pinKey('6')">6</button>
-      <button class="pin-key" onclick="pinKey('7')">7</button>
-      <button class="pin-key" onclick="pinKey('8')">8</button>
-      <button class="pin-key" onclick="pinKey('9')">9</button>
-      <button class="pin-key del" onclick="pinDel()">⌫</button>
-      <button class="pin-key" onclick="pinKey('0')">0</button>
-      <button class="pin-key del" onclick="pinClear()">C</button>
-    </div>
-
+    <div class="pin-hint">Tap the boxes to type your PIN.</div>
     <div class="loading-bar" id="loadBar2"><div class="loading-fill"></div></div>
     <div class="error-msg" id="err2"></div>
-  </div>
+  </section>
 
-  <!-- ─────────── STEP 3: Confirm new PIN ─────────── -->
-  <div id="step3" class="hidden">
+  <!-- ─────────── STEP 3: confirm a new PIN ─────────── -->
+  <section id="step3" class="hidden">
     <div class="member-card">
       <div class="m-av" id="mAv2">?</div>
       <div style="flex:1;min-width:0">
@@ -252,101 +262,246 @@ body{
         <div class="m-role" id="mRole2"></div>
       </div>
     </div>
-
     <div class="step-title">Confirm your PIN</div>
     <div class="step-sub">Type the same PIN one more time to make sure.</div>
-
-    <div class="pin-dots">
-      <div class="pin-dot" id="pd1c"></div>
-      <div class="pin-dot" id="pd2c"></div>
-      <div class="pin-dot" id="pd3c"></div>
-      <div class="pin-dot" id="pd4c"></div>
+    <div class="pin-wrap" id="pinWrapC">
+      <div class="pin-boxes" aria-hidden="true">
+        <div class="pin-box"></div><div class="pin-box"></div><div class="pin-box"></div><div class="pin-box"></div>
+      </div>
+      <input type="text" id="pinInputC" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4"
+             autocomplete="off" aria-label="Confirm 4-digit PIN">
     </div>
-
-    <div class="pin-keypad">
-      <button class="pin-key" onclick="pinKeyC('1')">1</button>
-      <button class="pin-key" onclick="pinKeyC('2')">2</button>
-      <button class="pin-key" onclick="pinKeyC('3')">3</button>
-      <button class="pin-key" onclick="pinKeyC('4')">4</button>
-      <button class="pin-key" onclick="pinKeyC('5')">5</button>
-      <button class="pin-key" onclick="pinKeyC('6')">6</button>
-      <button class="pin-key" onclick="pinKeyC('7')">7</button>
-      <button class="pin-key" onclick="pinKeyC('8')">8</button>
-      <button class="pin-key" onclick="pinKeyC('9')">9</button>
-      <button class="pin-key del" onclick="pinDelC()">⌫</button>
-      <button class="pin-key" onclick="pinKeyC('0')">0</button>
-      <button class="pin-key del" onclick="pinClearC()">C</button>
-    </div>
-
     <div class="loading-bar" id="loadBar3"><div class="loading-fill"></div></div>
     <div class="error-msg" id="err3"></div>
-  </div>
+  </section>
 
   <div class="footer-note">
-    Forgot your PIN? Ask your discipler or your pastor to reset it.<br>
-    <span style="font-size:10px">MULTIPLY Pipeline</span>
+    Forgot your PIN? Ask your discipler or your pastor to reset it.
   </div>
 </main>
 
 <script>
 // ═══════════════════════════════════════════════════════════
 // AUTH — all member access goes through the auth-login Edge Function.
-// This page touches the `members` table ZERO times from the client
-// (lookup, PIN-verify, PIN-set, last-login all happen server-side), so
-// `members` RLS can lock the table from anon while login still works.
-// SB_KEY remains ONLY as the apikey header on the EF fetch.
+// This page touches the `members` table ZERO times from the client.
+// SB_KEY is used ONLY as the apikey header on the EF fetch.
+//
+// Spec 007 — ONE login for everyone (the old Leader Login is a redirect stub):
+//   1. Pick your church   (auth-login "churches"; Pastor, Dec 9 2026: names
+//                          are only ever searched INSIDE one church)
+//   2. Type your name     (auth-login "search" with church_slug)
+//   3. PIN                (login / set_pin — unchanged)
+// The card starts neutral (MULTIPLY) and takes on the church's name and
+// branding once the church is known. "Continue as …" remembers ONLY
+// {memberId, name, church} on this device — never the PIN or the token.
+// ?church=<slug> (a church's own login link) skips step 1.
 // ═══════════════════════════════════════════════════════════
 const SB_URL='https://tirzeikbflolaclgtket.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpcnplaWtiZmxvbGFjbGd0a2V0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcxMTYwOTksImV4cCI6MjA5MjY5MjA5OX0.ejHouXj7NOB3yUmcdOuUFfk-HHPbfyCmQACb4xNk2V8';
 
-// ═══════════════════════════════════════════════════════════
-// CONSTANTS
-// ═══════════════════════════════════════════════════════════
 const LN = ['Pre-Pipeline','Team Member','Leader','Coach','Director','Executive Leader'];
-const SESSION_HOURS = 8;
+const SESSION_HOURS = 24;      // informational; the EF's expires_at is authoritative
 const MMT_URL = 'member_tool.html';
 const SESSION_KEY = 'multiply_member_session';
+const LEADER_KEY = 'multiply_leader_session';
+const REMEMBER_KEY = 'multiply_login_remember';
 
-// ═══════════════════════════════════════════════════════════
-// STATE
-// ═══════════════════════════════════════════════════════════
 let allMembers = [];
 let selectedMember = null;
-let pinEntry = '';
+let currentChurch = null;      // {name, slug, branding} once picked
+let legacySearch = false;      // EF not yet redeployed: search across churches as before
 let pinFirstEntry = '';
-let pinConfirm = '';
-let mode = 'verify'; // 'verify' or 'setup'
+let mode = 'verify';           // 'verify' | 'setup'
 
 // ═══════════════════════════════════════════════════════════
-// IF ALREADY LOGGED IN, JUMP STRAIGHT TO MMT
-// (No destination chooser — there's only one destination.)
+// ALREADY SIGNED IN → go where we were headed (never show the login)
 // ═══════════════════════════════════════════════════════════
 (function checkExistingSession(){
   try{
+    if(window.top !== window) return;               // the framebreak above is moving us
     const raw = sessionStorage.getItem(SESSION_KEY);
     if(!raw) return;
     const sess = JSON.parse(raw);
-    if(sess && sess.expiresAt && Date.parse(sess.expiresAt) > Date.now()){
-      location.replace(MMT_URL);
+    if(sess && sess.memberId && sess.expiresAt && Date.parse(sess.expiresAt) > Date.now()){
+      _mintLeaderIfEligible(sess);
+      location.replace(_safeNextUrl() || MMT_URL);
+      window.__redirecting = true;
     } else {
       sessionStorage.removeItem(SESSION_KEY);
     }
   }catch(e){ /* ignore */ }
 })();
 
-// ═══════════════════════════════════════════════════════════
-// NO MEMBER PRELOAD — the picker is populated on demand by the
-// auth-login `search` action (server-side). This page never reads
-// the `members` table from the client. `allMembers` (below) holds
-// the latest search results so pickMember can resolve a row by id.
-// ═══════════════════════════════════════════════════════════
+// Same shape as MultiplyShared.ensureBothSessions(): a member at L2+ also
+// holds the leader session, so leader-gated pages (MD, MLT, admin, reports)
+// open straight after this ONE login. Never overwrites a valid leader session.
+function _mintLeaderIfEligible(m){
+  try{
+    if(!m || (m.memberLevel || 0) < 2) return;
+    const cur = JSON.parse(sessionStorage.getItem(LEADER_KEY) || 'null');
+    if(cur && cur.leaderId === m.memberId && cur.expiresAt && Date.parse(cur.expiresAt) > Date.now() && (cur.leaderLevel||0) >= 2) return;
+    sessionStorage.setItem(LEADER_KEY, JSON.stringify({
+      leaderId: m.memberId, leaderName: m.memberName, leaderLevel: m.memberLevel || 0,
+      leaderRole: m.memberRole, leaderLcGroup: m.memberLcGroup || null,
+      expiresAt: m.expiresAt, sessionStart: m.sessionStart,
+    }));
+  }catch(e){ /* the shell's ensureBothSessions() is the backstop */ }
+}
 
 // ═══════════════════════════════════════════════════════════
-// STEP 1 — NAME SEARCH
+// BRANDING — neutral MULTIPLY, or the picked church (never another's)
+// ═══════════════════════════════════════════════════════════
+const HEX = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/;
+function applyBrand(church){
+  const root = document.documentElement.style;
+  const mark = document.getElementById('brandMark');
+  const b = (church && church.branding) || {};
+  if(church && HEX.test(b.primary || '')){ root.setProperty('--brand', b.primary); root.setProperty('--brand-2', b.primary); }
+  else { root.removeProperty('--brand'); root.removeProperty('--brand-2'); }
+  if(church && HEX.test(b.accent || '')) root.setProperty('--accent', b.accent); else root.removeProperty('--accent');
+  mark.innerHTML = '';
+  if(church && /^https:\/\//.test(b.logo_url || '')){
+    const img = document.createElement('img'); img.alt = ''; img.src = b.logo_url;
+    img.onerror = function(){ mark.textContent = _initial(church.name); };
+    mark.appendChild(img);
+  } else {
+    mark.textContent = church ? _initial(church.name) : 'M';
+  }
+  document.getElementById('brandEyebrow').textContent = church ? 'MULTIPLY' : '';
+  document.getElementById('brandName').textContent = church ? (church.name || 'MULTIPLY') : 'MULTIPLY';
+  document.getElementById('brandTag').textContent = 'Welcome, kapatid ✦';
+  document.title = church ? (church.name + ' — Sign in') : 'MULTIPLY — Sign in';
+}
+function _initial(name){ return (String(name || 'M').trim().charAt(0) || 'M').toUpperCase(); }
+
+// ═══════════════════════════════════════════════════════════
+// "CONTINUE AS …" — remembered on THIS device only, minimal fields
+// ═══════════════════════════════════════════════════════════
+function readRemembered(){
+  try{
+    const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) || 'null');
+    if(!r || typeof r.memberId !== 'string' || typeof r.name !== 'string' || !r.memberId || !r.name) return null;
+    const c = r.church && typeof r.church === 'object' && typeof r.church.slug === 'string'
+      ? { name: String(r.church.name || ''), slug: r.church.slug, branding: (r.church.branding && typeof r.church.branding === 'object') ? r.church.branding : {} }
+      : null;
+    return { memberId: r.memberId, name: r.name, church: c };
+  }catch(e){ return null; }
+}
+function saveRemembered(member, church){
+  try{
+    localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+      memberId: member.id, name: member.name,
+      church: church ? { name: church.name, slug: church.slug, branding: church.branding || {} } : null,
+    }));
+  }catch(e){ /* storage blocked: just no "Continue as" next time */ }
+}
+function forgetMe(){
+  try{ localStorage.removeItem(REMEMBER_KEY); }catch(e){}
+  currentChurch = null; applyBrand(null);
+  showChurchPicker();
+}
+
+let _remembered = null;
+function showContinue(r){
+  _remembered = r;
+  currentChurch = r.church; applyBrand(r.church);
+  const first = r.name.trim().split(/\s+/)[0] || r.name;
+  document.getElementById('continueBtn').textContent = 'Continue as ' + first;
+  show('stepContinue');
+}
+async function continueAs(){
+  const r = _remembered; if(!r) return;
+  hideError('errC'); showLoading('loadBarC', true);
+  // Refresh the row (has_pin may have changed, e.g. the pastor reset the PIN).
+  let row = null;
+  try{
+    const data = await authLogin(Object.assign({ action:'search', q: r.name }, r.church && !legacySearch ? { church_slug: r.church.slug } : {}));
+    row = ((data && data.results) || []).find(m => m.id === r.memberId) || null;
+    if(!row){
+      showLoading('loadBarC', false);
+      showError('errC', 'We could not find your name anymore. Tap "Not you? Use another name" and pick it again.');
+      return;
+    }
+  }catch(e){
+    row = { id: r.memberId, name: r.name, has_pin: true, pipeline_level: 0 };   // offline-ish: assume a PIN exists
+  }
+  showLoading('loadBarC', false);
+  allMembers = [row];
+  pickMember(row.id);
+}
+
+// ═══════════════════════════════════════════════════════════
+// STEP 0 — CHURCH PICKER
+// ═══════════════════════════════════════════════════════════
+let _churches = [];
+async function showChurchPicker(){
+  show('stepChurch');
+  hideError('err0');
+  const list = document.getElementById('churchList');
+  if(!_churches.length){
+    list.innerHTML = '';
+    showLoading('loadBar0', true);
+    try{
+      const data = await authLogin({ action:'churches' });
+      _churches = (data && data.churches) || [];
+    }catch(e){
+      showLoading('loadBar0', false);
+      // auth-login not yet redeployed (it answers an unknown action as a login
+      // without credentials) → keep the old cross-church name search working.
+      if(e.code === 'missing_credentials'){ legacySearch = true; currentChurch = null; applyBrand(null); showNameStep(); return; }
+      showError('err0', 'Could not load the churches. Check your connection and try again.');
+      list.innerHTML = '<button type="button" class="link-btn" onclick="_churches=[];showChurchPicker()">Try again</button>';
+      return;
+    }
+    showLoading('loadBar0', false);
+  }
+  if(_churches.length === 1){ pickChurch(_churches[0].slug); return; }   // only one church: nothing to choose
+  document.getElementById('churchFilter').classList.toggle('hidden', _churches.length <= 6);
+  renderChurches('');
+}
+function renderChurches(filter){
+  const f = (filter || '').trim().toLowerCase();
+  const rows = _churches.filter(c => !f || String(c.name || '').toLowerCase().includes(f));
+  const list = document.getElementById('churchList');
+  if(!rows.length){ list.innerHTML = '<div class="search-empty">No church matches that name.</div>'; return; }
+  list.innerHTML = rows.map(c => {
+    const b = c.branding || {};
+    const bg = HEX.test(b.primary || '') ? b.primary : '';
+    const markInner = /^https:\/\//.test(b.logo_url || '')
+      ? `<img alt="" src="${escapeHTML(b.logo_url)}">`
+      : escapeHTML(_initial(c.name));
+    return `<button type="button" class="church-btn" data-slug="${escapeHTML(c.slug)}" onclick="pickChurch(this.dataset.slug)">
+      <span class="c-mark"${bg ? ` style="background:${bg}"` : ''}>${markInner}</span>
+      <span class="c-name">${escapeHTML(c.name)}</span><span class="c-arw">›</span></button>`;
+  }).join('');
+}
+document.getElementById('churchFilter').addEventListener('input', e => renderChurches(e.target.value));
+
+function pickChurch(slug){
+  const c = _churches.find(x => x.slug === slug);
+  if(!c) return;
+  currentChurch = c; legacySearch = false;
+  applyBrand(c);
+  showNameStep();
+}
+function changeChurch(){
+  currentChurch = null; applyBrand(null);
+  showChurchPicker();
+}
+
+// ═══════════════════════════════════════════════════════════
+// STEP 1 — NAME SEARCH (inside the picked church)
 // ═══════════════════════════════════════════════════════════
 const nameInput = document.getElementById('nameSearch');
 const dropdown = document.getElementById('searchDropdown');
-let _searchTimer = null;
+let _searchTimer = null, _searchSeq = 0;
+function showNameStep(){
+  show('step1');
+  document.getElementById('changeChurchRow').classList.toggle('hidden', legacySearch);
+  nameInput.value = ''; dropdown.innerHTML = ''; dropdown.classList.remove('show');
+  hideError('err1');
+  setTimeout(() => { try{ nameInput.focus(); }catch(e){} }, 50);
+}
 nameInput.addEventListener('input', ()=>{
   const q = nameInput.value.trim();
   if(_searchTimer) clearTimeout(_searchTimer);
@@ -354,162 +509,129 @@ nameInput.addEventListener('input', ()=>{
   _searchTimer = setTimeout(()=>runSearch(q), 250);
 });
 
-// Debounced server-side search via the auth-login `search` action. Stores the
-// returned rows in `allMembers` (the same module variable pickMember reads) and
-// renders them exactly as before — name + 🧪 TEST / 👤 GUEST badges + role · lc.
 async function runSearch(q){
   hideError('err1');
+  const seq = ++_searchSeq;
   let results;
   try{
-    const data = await authLogin({ action:'search', q });
+    const body = { action:'search', q };
+    if(!legacySearch && currentChurch) body.church_slug = currentChurch.slug;
+    const data = await authLogin(body);
     results = (data && data.results) || [];
   }catch(e){
     showError('err1', 'Could not search the member list. Check your connection.');
     return;
   }
+  if(seq !== _searchSeq) return;            // a newer keystroke already searched
   allMembers = results;
   if(!results.length){
-    dropdown.innerHTML = '<div class="search-empty">No member matches that name.<br>If you are a new member, please ask your discipler or Pastor.</div>';
+    dropdown.innerHTML = '<div class="search-empty">No member of ' + escapeHTML(currentChurch ? currentChurch.name : 'this church') +
+      ' matches that name.<br>If you are new, please ask your discipler or pastor.</div>';
   } else {
     dropdown.innerHTML = results.map(m=>{
       const role = m.facilitator_role || LN[m.pipeline_level||0];
-      // Two distinct badges: 🧪 TEST (Pastor's QA accounts) vs 👤 GUEST
-      // (real people exploring the app but not formal church members).
-      // A row may have either, or neither, but typically not both.
-      const testBadge = m.is_test_member
-        ? ' <span style="background:#fde2d3;color:#9a3412;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;letter-spacing:.04em;vertical-align:middle">🧪 TEST</span>'
-        : '';
-      const guestBadge = m.is_external_user
-        ? ' <span style="background:rgba(74,144,226,.16);color:#2c5d96;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;letter-spacing:.04em;vertical-align:middle;border:1px solid rgba(74,144,226,.35)">👤 GUEST</span>'
-        : '';
-      return `<div class="search-item" onclick="pickMember('${m.id}')">
-        <div class="si-name">${escapeHTML(m.name)}${testBadge}${guestBadge}</div>
-        <div class="si-meta">${escapeHTML(role)}${m.lc_group?' · '+escapeHTML(m.lc_group):''}</div>
-      </div>`;
+      const test = m.is_test_member ? ' <span class="badge test">🧪 TEST</span>' : '';
+      const guest = m.is_external_user ? ' <span class="badge guest">👤 GUEST</span>' : '';
+      const ch = legacySearch && m.church && m.church.name ? ' · ' + escapeHTML(m.church.name) : '';
+      return `<button type="button" class="search-item" data-id="${escapeHTML(m.id)}" onclick="pickMember(this.dataset.id)">
+        <div class="si-name">${escapeHTML(m.name)}${test}${guest}</div>
+        <div class="si-meta">${escapeHTML(role)}${ch}</div>
+      </button>`;
     }).join('');
   }
   dropdown.classList.add('show');
 }
-nameInput.addEventListener('blur', ()=>{
-  setTimeout(()=>dropdown.classList.remove('show'), 200);
-});
-nameInput.addEventListener('focus', ()=>{
-  if(nameInput.value && dropdown.innerHTML) dropdown.classList.add('show');
-});
 
 function pickMember(id){
   selectedMember = allMembers.find(m => m.id === id);
   if(!selectedMember) return;
-  document.getElementById('step1').classList.add('hidden');
-  document.getElementById('step2').classList.remove('hidden');
-
-  const initials = (selectedMember.name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  if(!currentChurch && selectedMember.church){ currentChurch = selectedMember.church; applyBrand(currentChurch); }
+  const initials = (selectedMember.name||'?').split(/\s+/).filter(Boolean).map(w=>w[0]).slice(0,2).join('').toUpperCase();
   document.getElementById('mAv').textContent = initials;
   document.getElementById('mName').textContent = selectedMember.name;
-  const role = selectedMember.facilitator_role || LN[selectedMember.pipeline_level||0];
-  document.getElementById('mRole').textContent = role;
-  document.getElementById('mLc').textContent = selectedMember.lc_group || '';
-
-  // Has a PIN already set?
-  if(selectedMember.has_pin){
-    mode = 'verify';
-    document.getElementById('pinExisting').classList.remove('hidden');
-    document.getElementById('pinNew').classList.add('hidden');
-  } else {
-    mode = 'setup';
-    document.getElementById('pinExisting').classList.add('hidden');
-    document.getElementById('pinNew').classList.remove('hidden');
-  }
-  pinEntry = ''; updatePinDots();
+  document.getElementById('mRole').textContent = selectedMember.facilitator_role || LN[selectedMember.pipeline_level||0] || '';
+  mode = selectedMember.has_pin ? 'verify' : 'setup';
+  document.getElementById('pinExisting').classList.toggle('hidden', mode !== 'verify');
+  document.getElementById('pinNew').classList.toggle('hidden', mode !== 'setup');
+  hideError('err2');
+  show('step2');
+  resetPin('pinInput'); focusPin('pinInput');
 }
 
 function goBack(){
-  selectedMember = null;
-  pinEntry = ''; pinFirstEntry = ''; pinConfirm = '';
-  document.getElementById('step1').classList.remove('hidden');
-  document.getElementById('step2').classList.add('hidden');
-  document.getElementById('step3').classList.add('hidden');
+  selectedMember = null; pinFirstEntry = '';
   hideError('err1'); hideError('err2'); hideError('err3');
-  nameInput.value = '';
-  nameInput.focus();
+  showNameStep();
 }
 
 // ═══════════════════════════════════════════════════════════
-// STEP 2 — PIN ENTRY
+// PIN — one numeric input under four big boxes (phone number pad)
 // ═══════════════════════════════════════════════════════════
-function pinKey(k){
-  if(pinEntry.length >= 4) return;
-  pinEntry += k;
-  updatePinDots();
-  hideError('err2');
-  if(pinEntry.length === 4) setTimeout(handlePinSubmit, 180);
+function paintPin(inputId){
+  const inp = document.getElementById(inputId);
+  const wrap = inp.parentElement;
+  const v = inp.value;
+  wrap.querySelectorAll('.pin-box').forEach((b, i) => {
+    b.textContent = i < v.length ? '●' : '';
+    b.classList.toggle('filled', i < v.length);
+    b.classList.toggle('next', i === Math.min(v.length, 3) && v.length < 4);
+  });
 }
-function pinDel(){ pinEntry = pinEntry.slice(0,-1); updatePinDots(); }
-function pinClear(){ pinEntry = ''; updatePinDots(); }
-function updatePinDots(){
-  for(let i=1; i<=4; i++){
-    document.getElementById('pd'+i).classList.toggle('filled', i <= pinEntry.length);
-  }
-}
+function resetPin(inputId){ const i = document.getElementById(inputId); i.value = ''; i.disabled = false; paintPin(inputId); }
+function focusPin(inputId){ setTimeout(() => { try{ document.getElementById(inputId).focus(); }catch(e){} }, 60); }
+['pinInput','pinInputC'].forEach(id => {
+  const inp = document.getElementById(id);
+  inp.addEventListener('input', () => {
+    const digits = inp.value.replace(/\D/g, '').slice(0, 4);
+    if(inp.value !== digits) inp.value = digits;
+    paintPin(id);
+    hideError(id === 'pinInput' ? 'err2' : 'err3');
+    if(digits.length === 4){
+      inp.disabled = true;
+      setTimeout(id === 'pinInput' ? handlePinSubmit : handlePinConfirmSubmit, 120);
+    }
+  });
+  inp.addEventListener('focus', () => inp.parentElement.classList.add('focus'));
+  inp.addEventListener('blur', () => inp.parentElement.classList.remove('focus'));
+});
 
 async function handlePinSubmit(){
+  const pin = document.getElementById('pinInput').value;
   if(mode === 'verify'){
     showLoading('loadBar2', true);
     try{
-      const ef = await authLogin({ member_id: selectedMember.id, pin: pinEntry });
+      const ef = await authLogin({ member_id: selectedMember.id, pin });
       await loginSuccess(ef);
     }catch(e){
       showLoading('loadBar2', false);
       if(e.code === 'invalid_login'){
-        showError('err2', 'Incorrect PIN. Try again or ask your discipler/Pastor to reset.');
-        pinEntry = ''; updatePinDots();
+        showError('err2', 'Incorrect PIN. Try again or ask your discipler/pastor to reset it.');
       } else {
         showError('err2', 'Login error. Check your connection and try again.');
       }
+      resetPin('pinInput'); focusPin('pinInput');
     }
   } else {
-    pinFirstEntry = pinEntry;
-    document.getElementById('step2').classList.add('hidden');
-    document.getElementById('step3').classList.remove('hidden');
+    pinFirstEntry = pin;
     document.getElementById('mAv2').textContent = document.getElementById('mAv').textContent;
     document.getElementById('mName2').textContent = selectedMember.name;
     document.getElementById('mRole2').textContent = document.getElementById('mRole').textContent;
-    pinConfirm = ''; updatePinDotsC();
-    pinEntry = ''; updatePinDots();
-  }
-}
-
-// ═══════════════════════════════════════════════════════════
-// STEP 3 — PIN CONFIRM (setup only)
-// ═══════════════════════════════════════════════════════════
-function pinKeyC(k){
-  if(pinConfirm.length >= 4) return;
-  pinConfirm += k;
-  updatePinDotsC();
-  hideError('err3');
-  if(pinConfirm.length === 4) setTimeout(handlePinConfirmSubmit, 180);
-}
-function pinDelC(){ pinConfirm = pinConfirm.slice(0,-1); updatePinDotsC(); }
-function pinClearC(){ pinConfirm = ''; updatePinDotsC(); }
-function updatePinDotsC(){
-  for(let i=1; i<=4; i++){
-    document.getElementById('pd'+i+'c').classList.toggle('filled', i <= pinConfirm.length);
+    show('step3');
+    resetPin('pinInputC'); focusPin('pinInputC');
   }
 }
 
 async function handlePinConfirmSubmit(){
-  if(pinConfirm !== pinFirstEntry){
-    showError('err3', 'PINs don\'t match. Let\'s try setting it up again.');
-    pinConfirm = ''; updatePinDotsC();
+  const pinC = document.getElementById('pinInputC').value;
+  if(pinC !== pinFirstEntry){
+    showError('err3', 'PINs don\'t match. Let\'s set it up again.');
     setTimeout(()=>{
-      pinFirstEntry = ''; pinConfirm = '';
-      document.getElementById('step2').classList.remove('hidden');
-      document.getElementById('step3').classList.add('hidden');
+      pinFirstEntry = '';
       hideError('err3');
+      show('step2'); resetPin('pinInput'); focusPin('pinInput');
     }, 1800);
     return;
   }
-
   showLoading('loadBar3', true);
   try{
     const ef = await authLogin({ action:'set_pin', member_id: selectedMember.id, pin: pinFirstEntry });
@@ -517,30 +639,21 @@ async function handlePinConfirmSubmit(){
   }catch(e){
     showLoading('loadBar3', false);
     if(e.code === 'pin_already_set'){
-      // A PIN got set for this account meanwhile — fall back to verify mode on step 2.
-      selectedMember.has_pin = true;
-      mode = 'verify';
-      pinFirstEntry = ''; pinConfirm = ''; pinEntry = '';
-      updatePinDots(); updatePinDotsC();
+      selectedMember.has_pin = true; mode = 'verify'; pinFirstEntry = '';
       document.getElementById('pinExisting').classList.remove('hidden');
       document.getElementById('pinNew').classList.add('hidden');
-      document.getElementById('step3').classList.add('hidden');
-      document.getElementById('step2').classList.remove('hidden');
+      show('step2'); resetPin('pinInput'); focusPin('pinInput');
       showError('err2', 'A PIN was already set for this account. Please enter it.');
     } else {
       showError('err3', 'Could not save PIN. Check your connection and try again.');
+      resetPin('pinInputC'); focusPin('pinInputC');
     }
   }
 }
 
 // ═══════════════════════════════════════════════════════════
-// LOGIN SUCCESS — write session + JWT, redirect
+// LOGIN SUCCESS — write sessions + JWT, remember the person, redirect
 // ═══════════════════════════════════════════════════════════
-// The auth-login EF already verified (or set) the PIN AND stamped
-// member_last_login server-side, and returned the church-scoped JWT — so
-// this page just persists the session + token and navigates. ef.profile
-// lacks lc_group/discipler_name, so those are carried from the picked
-// SEARCH ROW (selectedMember). No client-side `members` access remains.
 async function loginSuccess(ef){
   const session = {
     memberId:    ef.profile.id,
@@ -553,6 +666,7 @@ async function loginSuccess(ef){
     sessionStart: new Date().toISOString(),
   };
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  _mintLeaderIfEligible(session);
 
   // Phase-2 tenancy: persist the church-scoped JWT (getDB attaches it as Bearer).
   sessionStorage.setItem('multiply_jwt', JSON.stringify({
@@ -562,13 +676,15 @@ async function loginSuccess(ef){
     member_id: ef.profile.id,
   }));
 
-  // Optional ?next= redirect (additive — used by the unified shell). Only a
-  // SAME-ORIGIN RELATIVE .html path is honored (no scheme, no leading / or //,
-  // no host, no control chars); anything else fails safe to the default MMT.
+  // "Continue as …" next time: ONLY id, name and church (no PIN, no token).
+  saveRemembered({ id: ef.profile.id, name: ef.profile.name }, currentChurch || selectedMember.church || null);
+
   location.replace(_safeNextUrl() || MMT_URL);
 }
 
 // Returns a safe same-origin relative redirect target from ?next=, or null.
+// Only a same-directory .html page (+ optional ?query / #hash) is honored, e.g.
+// index.html#md; anything else fails safe to the default Member Tool.
 function _safeNextUrl(){
   try{
     const raw = new URLSearchParams(location.search).get('next');
@@ -586,10 +702,11 @@ function _safeNextUrl(){
 // ═══════════════════════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════════════════════
-// Single server-side auth entry point. POSTs to the auth-login EF; on a
-// non-2xx it throws an Error whose .code carries the EF's `error` string
-// (e.g. 'invalid_login', 'pin_already_set', 'missing_credentials');
-// a thrown/network/parse failure uses code 'network'.
+const STEPS = ['stepChurch','stepContinue','step1','step2','step3'];
+function show(id){ STEPS.forEach(s => document.getElementById(s).classList.toggle('hidden', s !== id)); }
+
+// Single server-side auth entry point. On a non-2xx it throws an Error whose
+// .code carries the EF's `error` string; a network/parse failure uses 'network'.
 async function authLogin(body){
   let res;
   try{
@@ -610,19 +727,37 @@ async function authLogin(body){
   }
   return data;
 }
-
-function showError(id, msg){
-  const el = document.getElementById(id);
-  el.textContent = msg;
-  el.classList.add('show');
-}
+function showError(id, msg){ const el = document.getElementById(id); el.textContent = msg; el.classList.add('show'); }
 function hideError(id){ document.getElementById(id).classList.remove('show'); }
-function showLoading(id, on){
-  document.getElementById(id).classList.toggle('show', !!on);
-}
+function showLoading(id, on){ document.getElementById(id).classList.toggle('show', !!on); }
 function escapeHTML(s){
-  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+// ═══════════════════════════════════════════════════════════
+// BOOT — church link → remembered person → church picker
+// ═══════════════════════════════════════════════════════════
+(async function boot(){
+  if(window.__redirecting || window.top !== window) return;
+  applyBrand(null);
+  const slug = (new URLSearchParams(location.search).get('church') || '').trim().toLowerCase();
+  const remembered = readRemembered();
+  if(slug){
+    // A church's own login link: brand from the start, search only that church.
+    if(remembered && remembered.church && remembered.church.slug === slug){ showContinue(remembered); return; }
+    try{
+      const data = await authLogin({ action:'search', church_slug: slug, q:'' });
+      if(data && data.church){
+        currentChurch = data.church; applyBrand(data.church); showNameStep(); return;
+      }
+    }catch(e){ /* fall through to the picker */ }
+    await showChurchPicker();
+    showError('err0', 'That church link was not found. Please choose your church.');
+    return;
+  }
+  if(remembered){ showContinue(remembered); return; }
+  showChurchPicker();
+})();
 </script>
 
 </body>
