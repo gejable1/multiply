@@ -79,21 +79,32 @@ body{
 .step-title{font-family:'Fraunces',serif; font-size:1.3rem; color:var(--ink); margin-bottom:6px; font-weight:600;}
 .step-sub{font-size:14px; color:var(--muted); margin-bottom:16px; line-height:1.55;}
 
-/* ── Church picker ── */
-.church-list{display:flex; flex-direction:column; gap:10px; text-align:left;}
-.church-btn{
-  display:flex; align-items:center; gap:12px; width:100%; min-height:56px;
-  padding:10px 14px; border:1.5px solid var(--line); border-radius:12px; background:#fff;
-  font-family:inherit; font-size:15.5px; font-weight:600; color:var(--ink); cursor:pointer; text-align:left;
+/* ── Church picker: a dropdown list with quick search ── */
+.church-combo{position:relative; text-align:left;}
+.church-combo .search-input{padding-right:52px; cursor:pointer;}
+.combo-toggle{
+  position:absolute; right:4px; top:4px; width:44px; height:44px; border:none; background:none;
+  font-size:18px; color:var(--brand); cursor:pointer; border-radius:10px;
 }
-.church-btn:hover,.church-btn:focus-visible{border-color:var(--brand); background:var(--brand-soft); outline:none;}
-.church-btn .c-mark{
-  flex:0 0 38px; height:38px; border-radius:10px; display:grid; place-items:center; overflow:hidden;
+.church-dropdown{
+  margin-top:8px; background:#fff; border:1.5px solid var(--line); border-radius:12px;
+  max-height:min(52vh, 360px); overflow-y:auto; display:none; box-shadow:0 12px 30px rgba(0,0,0,.10);
+}
+.church-dropdown.show{display:block;}
+.church-opt{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:52px;
+  padding:8px 14px; border:none; border-bottom:1px solid var(--line); background:none;
+  font-family:inherit; font-size:15px; font-weight:600; color:var(--ink); cursor:pointer; text-align:left;
+}
+.church-opt:last-child{border-bottom:none;}
+.church-opt:hover,.church-opt:focus-visible,.church-opt.active{background:var(--brand-soft); outline:none;}
+.church-opt .c-mark{
+  flex:0 0 34px; height:34px; border-radius:9px; display:grid; place-items:center; overflow:hidden;
   font-family:'Fraunces',serif; font-weight:700; color:#fff; background:var(--brand);
 }
-.church-btn .c-mark img{width:100%; height:100%; object-fit:contain; background:#fff;}
-.church-btn .c-name{flex:1; min-width:0; overflow-wrap:anywhere;}
-.church-btn .c-arw{color:var(--accent); font-size:20px;}
+.church-opt .c-mark img{width:100%; height:100%; object-fit:contain; background:#fff;}
+.church-opt .c-name{flex:1; min-width:0; overflow-wrap:anywhere;}
+.church-count{font-size:12px; color:var(--muted); margin-top:8px; text-align:left;}
 
 /* ── Name search ── */
 .search-wrap{position:relative; text-align:left;}
@@ -191,8 +202,14 @@ body{
   <section id="stepChurch" class="hidden">
     <div class="step-title">Choose your church</div>
     <div class="step-sub">Piliin ang iyong simbahan.</div>
-    <input type="text" id="churchFilter" class="search-input hidden" placeholder="Search churches…" autocomplete="off" style="margin-bottom:10px">
-    <div class="church-list" id="churchList"></div>
+    <div class="church-combo">
+      <input type="text" id="churchSearch" class="search-input" placeholder="Tap to choose, or type to search…"
+             autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="churchDropdown"
+             aria-label="Your church">
+      <button type="button" class="combo-toggle" id="churchToggle" aria-label="Show all churches" tabindex="-1">▾</button>
+      <div class="church-dropdown" id="churchDropdown" role="listbox"></div>
+    </div>
+    <div class="church-count" id="churchCount"></div>
     <div class="loading-bar" id="loadBar0"><div class="loading-fill"></div></div>
     <div class="error-msg" id="err0"></div>
   </section>
@@ -395,11 +412,31 @@ function saveRemembered(member, church){
     }));
   }catch(e){ /* storage blocked: just no "Continue as" next time */ }
 }
+// "Not you?": forget the PERSON. The phone's saved church stays as the
+// default (another member of the same church usually borrows the phone);
+// "Not your church? Change church" is one tap away on the next screen.
 function forgetMe(){
   try{ localStorage.removeItem(REMEMBER_KEY); }catch(e){}
+  const saved = readSavedChurch();
+  if(saved){ currentChurch = saved; legacySearch = false; applyBrand(saved); showNameStep(); return; }
   currentChurch = null; applyBrand(null);
   showChurchPicker();
 }
+
+// ── The church this phone uses (saved on pick; the default next time) ──
+// Only {name, slug, branding} — public facts about the church, nothing personal.
+const CHURCH_KEY = 'multiply_login_church';
+function readSavedChurch(){
+  try{
+    const c = JSON.parse(localStorage.getItem(CHURCH_KEY) || 'null');
+    if(!c || typeof c.slug !== 'string' || !c.slug) return null;
+    return { name: String(c.name || ''), slug: c.slug, branding: (c.branding && typeof c.branding === 'object') ? c.branding : {} };
+  }catch(e){ return null; }
+}
+function saveChurch(c){
+  try{ if(c && c.slug) localStorage.setItem(CHURCH_KEY, JSON.stringify({ name: c.name, slug: c.slug, branding: c.branding || {} })); }catch(e){}
+}
+function forgetChurch(){ try{ localStorage.removeItem(CHURCH_KEY); }catch(e){} }
 
 let _remembered = null;
 function showContinue(r){
@@ -434,12 +471,15 @@ async function continueAs(){
 // STEP 0 — CHURCH PICKER
 // ═══════════════════════════════════════════════════════════
 let _churches = [];
+let _churchActive = -1;
+const churchInput = document.getElementById('churchSearch');
+const churchDrop = document.getElementById('churchDropdown');
 async function showChurchPicker(){
   show('stepChurch');
   hideError('err0');
-  const list = document.getElementById('churchList');
+  churchInput.value = ''; closeChurchList();
+  document.getElementById('churchCount').textContent = '';
   if(!_churches.length){
-    list.innerHTML = '';
     showLoading('loadBar0', true);
     try{
       const data = await authLogin({ action:'churches' });
@@ -450,37 +490,66 @@ async function showChurchPicker(){
       // without credentials) → keep the old cross-church name search working.
       if(e.code === 'missing_credentials'){ legacySearch = true; currentChurch = null; applyBrand(null); showNameStep(); return; }
       showError('err0', 'Could not load the churches. Check your connection and try again.');
-      list.innerHTML = '<button type="button" class="link-btn" onclick="_churches=[];showChurchPicker()">Try again</button>';
+      document.getElementById('churchCount').innerHTML = '<button type="button" class="link-btn" onclick="_churches=[];showChurchPicker()">Try again</button>';
       return;
     }
     showLoading('loadBar0', false);
   }
   if(_churches.length === 1){ pickChurch(_churches[0].slug); return; }   // only one church: nothing to choose
-  document.getElementById('churchFilter').classList.toggle('hidden', _churches.length <= 6);
-  renderChurches('');
+  document.getElementById('churchCount').textContent = _churches.length + ' churches use MULTIPLY.';
 }
+
+// The dropdown: tap the box (or ▾) to see every church; type to narrow it.
 function renderChurches(filter){
   const f = (filter || '').trim().toLowerCase();
-  const rows = _churches.filter(c => !f || String(c.name || '').toLowerCase().includes(f));
-  const list = document.getElementById('churchList');
-  if(!rows.length){ list.innerHTML = '<div class="search-empty">No church matches that name.</div>'; return; }
-  list.innerHTML = rows.map(c => {
+  const rows = _churches.filter(c => !f || String(c.name || '').toLowerCase().includes(f) || String(c.slug || '').toLowerCase().includes(f));
+  _churchActive = -1;
+  if(!rows.length){ churchDrop.innerHTML = '<div class="search-empty">No church matches that name.</div>'; }
+  else churchDrop.innerHTML = rows.map(c => {
     const b = c.branding || {};
     const bg = HEX.test(b.primary || '') ? b.primary : '';
     const markInner = /^https:\/\//.test(b.logo_url || '')
       ? `<img alt="" src="${escapeHTML(b.logo_url)}">`
       : escapeHTML(_initial(c.name));
-    return `<button type="button" class="church-btn" data-slug="${escapeHTML(c.slug)}" onclick="pickChurch(this.dataset.slug)">
+    return `<button type="button" class="church-opt" role="option" data-slug="${escapeHTML(c.slug)}" onmousedown="event.preventDefault()" onclick="pickChurch(this.dataset.slug)">
       <span class="c-mark"${bg ? ` style="background:${bg}"` : ''}>${markInner}</span>
-      <span class="c-name">${escapeHTML(c.name)}</span><span class="c-arw">›</span></button>`;
+      <span class="c-name">${escapeHTML(c.name)}</span></button>`;
   }).join('');
+  churchDrop.classList.add('show');
+  churchInput.setAttribute('aria-expanded', 'true');
 }
-document.getElementById('churchFilter').addEventListener('input', e => renderChurches(e.target.value));
+function closeChurchList(){ churchDrop.classList.remove('show'); churchInput.setAttribute('aria-expanded', 'false'); _churchActive = -1; }
+function _moveChurchActive(d){
+  const opts = [...churchDrop.querySelectorAll('.church-opt')];
+  if(!opts.length) return;
+  _churchActive = (_churchActive + d + opts.length) % opts.length;
+  opts.forEach((o, i) => o.classList.toggle('active', i === _churchActive));
+  opts[_churchActive].scrollIntoView({ block:'nearest' });
+}
+churchInput.addEventListener('focus', () => renderChurches(churchInput.value));
+churchInput.addEventListener('click', () => { if(!churchDrop.classList.contains('show')) renderChurches(churchInput.value); });
+churchInput.addEventListener('input', () => renderChurches(churchInput.value));
+churchInput.addEventListener('blur', () => setTimeout(closeChurchList, 200));
+churchInput.addEventListener('keydown', e => {
+  if(e.key === 'ArrowDown'){ e.preventDefault(); if(!churchDrop.classList.contains('show')) renderChurches(churchInput.value); _moveChurchActive(1); }
+  else if(e.key === 'ArrowUp'){ e.preventDefault(); _moveChurchActive(-1); }
+  else if(e.key === 'Enter'){
+    const opts = [...churchDrop.querySelectorAll('.church-opt')];
+    const pick = opts[_churchActive] || (opts.length === 1 ? opts[0] : null);
+    if(pick){ e.preventDefault(); pickChurch(pick.dataset.slug); }
+  } else if(e.key === 'Escape'){ closeChurchList(); }
+});
+document.getElementById('churchToggle').addEventListener('click', () => {
+  if(churchDrop.classList.contains('show')){ closeChurchList(); return; }
+  churchInput.focus(); renderChurches(churchInput.value);
+});
 
 function pickChurch(slug){
   const c = _churches.find(x => x.slug === slug);
   if(!c) return;
+  closeChurchList();
   currentChurch = c; legacySearch = false;
+  saveChurch(c);                       // the default on this phone next time
   applyBrand(c);
   showNameStep();
 }
@@ -678,6 +747,7 @@ async function loginSuccess(ef){
 
   // "Continue as …" next time: ONLY id, name and church (no PIN, no token).
   saveRemembered({ id: ef.profile.id, name: ef.profile.name }, currentChurch || selectedMember.church || null);
+  if(currentChurch || selectedMember.church) saveChurch(currentChurch || selectedMember.church);
 
   location.replace(_safeNextUrl() || MMT_URL);
 }
@@ -735,7 +805,7 @@ function escapeHTML(s){
 }
 
 // ═══════════════════════════════════════════════════════════
-// BOOT — church link → remembered person → church picker
+// BOOT — church link → remembered person → this phone's church → picker
 // ═══════════════════════════════════════════════════════════
 (async function boot(){
   if(window.__redirecting || window.top !== window) return;
@@ -756,6 +826,21 @@ function escapeHTML(s){
     return;
   }
   if(remembered){ showContinue(remembered); return; }
+  const saved = readSavedChurch();
+  if(saved){
+    // Default to the church this phone used last. Refresh its name/branding
+    // (cheap slug-only call); a church that is gone or inactive is forgotten.
+    currentChurch = saved; applyBrand(saved); showNameStep();
+    try{
+      const data = await authLogin({ action:'search', church_slug: saved.slug, q:'' });
+      if(data && data.church){
+        if(currentChurch && currentChurch.slug === saved.slug){ currentChurch = data.church; applyBrand(data.church); saveChurch(data.church); }
+      } else if(data && !data.error && 'church' in data){
+        forgetChurch(); if(currentChurch && currentChurch.slug === saved.slug) changeChurch();
+      }
+    }catch(e){ /* offline: keep the saved church */ }
+    return;
+  }
   showChurchPicker();
 })();
 </script>
