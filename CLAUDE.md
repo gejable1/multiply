@@ -47,6 +47,20 @@ HTML/JS on GitHub Pages + Supabase.** No framework, no build step — vanilla JS
 - Plain words, numbered steps with the exact button names, phone-first; new chapter → add it to the side TOC.
 - Every spec has a "Manual" section saying which manual and what to add; the PR report lists the manual text.
 
+## Models, review size, no arguing (Pastor's rules, Dec 24 2026)
+- **Model:** Simple (small screen changes, wording, Help) → fastest model, now Haiku 5.5 (`claude-haiku-5-5`).
+  Medium that can wait ("tonight"/"overnight") → Sonnet (`claude-sonnet-5-6`) at night, one piece at a time.
+  Delicate (finance, database/SQL, sign-in, privacy) → the usual stronger model, even if it looks small.
+  Can't switch yourself? Say which model the Pastor should pick.
+- **Review size goes in every PR description:** Simple = one quick pass over the diff, no helper agents (a Help or SQL
+  script still runs twice on a practice DB) · Medium (new screens/features) = one reviewer, test only what changed ·
+  Delicate = full review. The reviewer may raise the size with a one-line reason.
+- **No arguing:** the reviewer thinks alone; a helper agent only on Delicate work, for one specific question.
+  Only real problems block a merge (wrong results, lost data, security holes, broken screens); taste = optional notes.
+  A test settles a disagreement; if not after one reply each, ask the Pastor one short question with both sides.
+  Two review rounds at most, then bring it to the Pastor.
+- **Short notes:** current facts in one file (`HANDOFF.md`), finished history in another read only when needed.
+
 ## Workflow
 - Propose design/metadata → **Pastor confirms** → build → verify (`node --check` + harness + browser) → `git commit` + `push`.
 - BTLI lesson builds: lock metadata first (memory verse, character anchor, competence anchor, GRACE stage, 5-movement flow), then build all 8 deliverables (participant/facilitator/intern HTML, slides HTML, PPTX, quiz SQL, library SQL, smoke test). Use deployed L(N-1) as the template to avoid drift.
